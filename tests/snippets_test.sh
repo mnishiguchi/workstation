@@ -20,7 +20,6 @@ cmd fails!printf 'not copied'; exit 7
 cmd pipeline!false | cat
 not cmd!$(touch SHOULD_NOT_EXIST)
 DATA
-ln -s "$root/bin/dotfiles-snippets" "$HOME/.local/bin/dotfiles-snippets"
 cat > "$HOME/.local/bin/uname" <<'SH'
 #!/bin/sh
 printf '%s\n' "$TEST_PLATFORM"
@@ -71,6 +70,7 @@ cat > "$HOME/.local/bin/sleep" <<'SH'
 exit 0
 SH
 chmod +x "$HOME/.local/bin/"*
+ln -s "$root/bin/dotfiles-snippets" "$HOME/.local/bin/dotfiles-snippets"
 engine="$root/bin/dotfiles-snippets" launcher="$root/bin/dotfiles-launcher"
 expect_status() {
   local expected=$1 status=0
@@ -85,6 +85,8 @@ for TEST_PLATFORM in Linux Darwin; do
   [[ $("$engine" --print 'greeting/hello') == 'Hello ! world' ]]
   [[ $("$engine" --print 'cmd output') == $'MiXeD\nline 2' ]]
   [[ $("$engine" --raw 'cmd output') == "printf 'MiXeD\\nline 2\\n'" ]]
+  # The snippet contains a literal command substitution.
+  # shellcheck disable=SC2016
   [[ $("$engine" --print 'not cmd') == '$(touch SHOULD_NOT_EXIST)' ]]
   if [[ "$TEST_PLATFORM" == Linux ]]; then
     MOCK_CHOICE='cmd output' "$engine"
@@ -143,11 +145,28 @@ status=0
 export TEST_PLATFORM=Linux
 [[ $("$launcher") == native-combi ]]
 ROFI_RETV=1 "$root/rofi/bin/rofi-snippets-modi" 'cmd output'
-for attempt in 1 2 3 4 5; do
+for _ in 1 2 3 4 5; do
   [[ -s "$scratch/typed" ]] && break
   /bin/sleep 0.1
 done
 [[ $(cat "$scratch/typed") == $'MiXeD\nline 2' ]]
+# A background typer must not keep Rofi's stdout pipe open.
+cat > "$HOME/.local/bin/xdotool" <<'SH'
+#!/bin/sh
+/bin/sleep 2
+cat > "$MOCK_DIR/typed-slow"
+SH
+chmod +x "$HOME/.local/bin/xdotool"
+(
+  ROFI_RETV=1 "$root/rofi/bin/rofi-snippets-modi" 'cmd output' | cat >/dev/null
+  touch "$scratch/pipe-closed"
+) &
+pipeline_pid=$!
+/bin/sleep 1
+pipe_closed=yes
+[[ -e "$scratch/pipe-closed" ]] || pipe_closed=no
+wait "$pipeline_pid"
+[[ "$pipe_closed" == yes ]] || { echo 'Rofi stdout pipe remained open' >&2; exit 1; }
 ROFI_RETV=2 "$root/rofi/bin/rofi-snippets-modi" 'cmd output'
 [[ $(cat "$scratch/clipboard") == $'MiXeD\nline 2' ]]
 # Old and new managed paths point to one source. Conflicting local files stop.
