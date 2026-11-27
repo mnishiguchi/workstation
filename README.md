@@ -3,45 +3,48 @@
 My collection of dotfiles for Linux (including LMDE and Fedora Asahi ARM64)
 and macOS.
 
+See [Workstation Philosophy](docs/workstation-philosophy.md) for shared design principles.
+
 ## Get started
 
 ```bash
 git clone https://github.com/mnishiguchi/dotfiles.git my_dotfiles
-```
-
-```bash
 cd my_dotfiles
+./install.sh --check
+./install.sh
+./install.sh --verify
 ```
 
-```bash
-./install.sh --help
-```
-
-```text
-Install all dotfiles defined in this project.
-
-Usage:
-  install.sh [options]
-
-Options:
-  --debug            Enable shell tracing
-  --force, -f        Overwrite destination files
-  --check            Dry run (show what would change)
-  --verify           Dry run; exit 3 for drift, 1 for errors, 0 when ready
-  --only <sections>  Comma-separated list: shell,bin,rofi,nvim,git,other
-  --help, -h         Show help
-```
+Use `./install.sh --help` for selective installation. If a destination
+file conflicts, review `./install.sh --check --force` before applying with
+`--force`. Conflicting files are backed up under `~/.dotfiles-backup/`.
 
 ## macOS
 
 See [macOS setup](macos/README.md) for Homebrew, the shared CLI toolchain,
 Alacritty, Fish and tmux. Package installation and dotfile linking are separate.
-On Linux, continue using the distribution package manager. Fedora Asahi
-Remix ARM64 uses the native distribution `clangd` package; Mason is skipped
-for that server on Linux aarch64. KDE uses KRunner as its application launcher,
-so Rofi is not required for the KDE desktop integration. KDE global shortcuts
-and default applications remain managed in Plasma System Settings, not by
-this repository; see the [Fedora Asahi workstation guide](https://github.com/mnishiguchi/installers/blob/main/docs/fedora-asahi.md).
+
+## Fedora Asahi Remix
+
+The shared Fish, Alacritty, Neovim and snippet setup works with KDE Plasma
+Wayland on the tested M1 Pro. The [Fedora Asahi workstation guide](https://github.com/mnishiguchi/installers/blob/main/docs/fedora-asahi.md)
+covers system packages, KDE shortcuts and desktop setup. Run these checks from
+the dotfiles checkout after restoring the workstation:
+
+```bash
+./install.sh --verify
+dotfiles-doctor
+dotfiles-snippets --check
+```
+
+KRunner launches applications. Use `dotfiles-snippets --list` and
+`dotfiles-snippets --copy NAME` for named snippets on KDE Wayland. See the
+[snippet guide](snippets/README.md) for the clipboard workflow.
+
+Neovim uses `/usr/bin/clangd` from Fedora's `clang-tools-extra` package on
+Linux aarch64. Mason skips both installation and automatic activation of
+`clangd` on that platform. In a C or C++ buffer, run `:LspInfo` to check
+that the native server attached. See the [Asahi verification notes](docs/worklog/20261129-fedora-asahi-review.md).
 
 ## Alacritty local overrides
 
@@ -66,11 +69,13 @@ If no override is needed, leave `local.toml` absent. See the
 
 ## Clipboard history
 
-Use [CopyQ](https://copyq.readthedocs.io/) on LMDE, Fedora Asahi, and macOS. The
+Use [CopyQ](https://copyq.readthedocs.io/) on LMDE and macOS. On Fedora Asahi
+KDE, native Klipper is under evaluation; CopyQ remains installed and checked
+for now. The
 `installers` repository owns package installation; this repository only checks
 that the optional `copyq` CLI is available. The existing LMDE Cinnamon shortcut
-is Super+V. On Fedora Asahi KDE, configure a KDE global shortcut to run
-`copyq toggle`. On macOS, configure CopyQ's “Show/hide main window” global command
+is Super+V. On Fedora Asahi KDE, keep Super+V for Klipper during evaluation;
+if CopyQ is needed, configure a different shortcut to run `copyq toggle`. On macOS, configure CopyQ's “Show/hide main window” global command
 with Command+Shift+V. See the
 [cross-platform CopyQ guide](https://github.com/mnishiguchi/installers/blob/main/docs/copyq.md).
 
@@ -152,10 +157,9 @@ Run `dotfiles-doctor` after setup or an OS upgrade. It reports required tool fai
 and advisory warnings without installing software or changing configuration.
 Docker CLI and Compose checks are advisory and do not contact the daemon. A
 stopped Colima VM is not an error. See the [Colima setup guide](https://github.com/mnishiguchi/installers/blob/main/docs/colima.md).
-On KDE, `dotfiles-doctor` checks KRunner rather than warning about a missing
-Rofi launcher. On Linux aarch64 it also checks for native `clangd`, which the
-Neovim configuration uses instead of Mason. Successful checks are concise by
-default; failure details are shown automatically.
+On KDE, `dotfiles-doctor` checks KRunner first. On Linux aarch64 it checks
+the same `/usr/bin/clangd` executable that Neovim uses. Successful checks are
+concise by default, and failure details are shown automatically.
 
 ```bash
 dotfiles-doctor

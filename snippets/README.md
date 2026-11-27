@@ -1,22 +1,23 @@
 # Shared snippets and native launchers
 
-The snippet engine and definitions are shared across Linux and macOS. Linux
-uses Rofi for interactive selection; macOS uses native Spotlight to launch one
-generated application per snippet.
+The snippet engine and definitions are shared across Linux and macOS. Use
+Rofi for interactive selection where configured, named clipboard commands on
+KDE Wayland, or generated Spotlight applications on macOS.
 
 ## Install and verify
 
 From the checkout:
 
 ```sh
-./install.sh --only bin,rofi --check
-./install.sh --only bin,rofi
-./install.sh --only bin,rofi --verify
+./install.sh --only bin --check
+./install.sh --only bin
+./install.sh --only bin --verify
 dotfiles-snippets --check
 dotfiles-doctor
 ```
 
-Rofi is skipped on macOS. Both platforms link `snippets/snippets.txt` into
+Add the `rofi` section on Linux when setting up the Rofi menus. The installer
+links `snippets/snippets.txt` into
 `${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/snippets.txt`. The old tracked
 `rofi/config/snippets.txt` remains a compatibility symlink to the shared file.
 Do not force-install over a private, independently maintained snippet file.
@@ -109,6 +110,20 @@ a different app. If capture, focus, or permissions fail, the value remains on
 the clipboard and the script reports failure. A PID check cannot guarantee
 that the original text field is still focused; use copy mode in sensitive
 contexts. No Enter is sent and the clipboard is not restored.
+
+## KDE Wayland: copy a named snippet
+
+KRunner handles application launch. From your terminal, list snippet names
+and copy the one you need. On Fedora Asahi, the clipboard helper uses
+`wl-copy` from `wl-clipboard`.
+
+```sh
+dotfiles-snippets --list
+dotfiles-snippets --copy 'cmd uuid'
+```
+
+Paste into the target app using its usual shortcut. A KRunner snippet picker
+is an experiment for a future setup.
 
 ## Linux: Rofi integration
 
