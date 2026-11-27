@@ -87,10 +87,26 @@ done
 # Check the platform-native launcher integration without opening a GUI.
 case "$(uname -s)" in
   Linux)
-    if menu_path=$(command -v rofi) && [[ -x "$HOME/.local/bin/dotfiles-menu" ]]; then
-      ok_detail 'Graphical menu' "$menu_path"
+    kde_session=false
+    case ":${XDG_CURRENT_DESKTOP:-}:" in
+      *:KDE:*|*:Plasma:*) kde_session=true;;
+    esac
+    if [[ "$kde_session" == true ]] && launcher_path=$(command -v krunner); then
+      ok_detail 'Application launcher (KRunner)' "$launcher_path"
+    elif menu_path=$(command -v rofi) && [[ -x "$HOME/.local/bin/dotfiles-menu" ]]; then
+      ok_detail 'Graphical menu (Rofi)' "$menu_path"
+    elif [[ "$kde_session" == true ]]; then
+      warn 'KRunner unavailable on PATH; check the Plasma session and KRunner package'
     else
       warn 'Rofi menu unavailable; install Rofi and run ./install.sh --only bin,rofi'
+    fi
+    if [[ "$(uname -m)" == aarch64 ]]; then
+      if details=$(/usr/bin/clangd --version 2>&1); then
+        ok_detail 'Native clangd' /usr/bin/clangd
+      else
+        warn 'Native clangd unavailable at /usr/bin/clangd; check the distribution package (Fedora: clang-tools-extra)'
+        show_details "$details" >&2
+      fi
     fi
     ;;
   Darwin)

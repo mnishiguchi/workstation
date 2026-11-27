@@ -9,11 +9,11 @@ export XDG_CONFIG_HOME="$HOME/.config" XDG_CACHE_HOME="$HOME/.cache"
 export XDG_DATA_HOME="$HOME/.local/share" XDG_STATE_HOME="$HOME/.local/state"
 export SHELL=/usr/bin/fish
 export TEST_PLATFORM=Linux
+export XDG_CURRENT_DESKTOP=X-Cinnamon
 mkdir -p "$HOME" "$scratch/mock"
-export PATH="$scratch/mock:$PATH"
 cat > "$scratch/mock/uname" <<'SH'
 #!/bin/sh
-case "$1" in -s) echo "$TEST_PLATFORM";; -m) echo test-arch;; *) echo "$TEST_PLATFORM";; esac
+case "$1" in -s) echo "$TEST_PLATFORM";; -m) echo "${TEST_ARCH:-test-arch}";; *) echo "$TEST_PLATFORM";; esac
 SH
 cat > "$scratch/mock/tool" <<'SH'
 #!/bin/sh
@@ -42,6 +42,10 @@ cat > "$scratch/mock/rofi" <<'SH'
 #!/bin/sh
 echo 'rofi mock version'
 SH
+cat > "$scratch/mock/krunner" <<'SH'
+#!/bin/sh
+echo 'krunner mock version'
+SH
 cat > "$scratch/mock/dscl" <<'SH'
 #!/bin/sh
 echo 'UserShell: /opt/homebrew/bin/fish'
@@ -55,6 +59,11 @@ chmod +x "$scratch/mock/"*
 for tool in fish tmux git mise nvim yazi fzf rg eza zoxide just lazygit copyq docker; do
   ln -s tool "$scratch/mock/$tool"
 done
+# Keep real platform apps and workstation tools out of negative checks.
+for utility in basename bash cat chmod date dirname hostname id ln mkdir mv readlink rm touch; do
+  ln -s "$(command -v "$utility")" "$scratch/mock/$utility"
+done
+export PATH="$scratch/mock"
 
 # Execute through the installed symlink after exercising a real installation.
 # No files in the real home directory or repository should be changed.
@@ -124,6 +133,30 @@ output=$(NO_COMPOSE=yes "$doctor" 2>&1)
 output=$(BROKEN_TOOL=docker "$doctor" 2>&1)
 [[ "$output" == *'Warning: Docker CLI version check failed'* ]]
 [[ "$output" == *'Required failures: 0; advisory warnings: 1'* ]]
+
+# KDE uses KRunner rather than treating the absence of Rofi as a problem.
+# A PATH shadow must never be reported as Neovim's system clangd.
+rm "$scratch/mock/rofi"
+ln -s tool "$scratch/mock/clangd"
+export XDG_CURRENT_DESKTOP=Plasma:KDE TEST_ARCH=aarch64
+output=$(BROKEN_TOOL=clangd "$doctor" --verbose 2>&1)
+[[ "$output" == *'OK: Application launcher (KRunner)'* ]]
+[[ "$output" != *'Rofi menu unavailable'* ]]
+[[ "$output" != *'simulated runtime failure: clangd'* ]]
+if /usr/bin/clangd --version >/dev/null 2>&1; then
+  [[ "$output" == *'OK: Native clangd: /usr/bin/clangd'* ]]
+else
+  [[ "$output" == *'Warning: Native clangd unavailable at /usr/bin/clangd'* ]]
+fi
+export TEST_ARCH=test-arch
+rm "$scratch/mock/krunner"
+output=$("$doctor" 2>&1)
+[[ "$output" == *'Warning: KRunner unavailable on PATH'* ]]
+[[ "$output" == *'Required failures: 0; advisory warnings: 1'* ]]
+ln -s tool "$scratch/mock/rofi"
+output=$("$doctor" 2>&1)
+[[ "$output" == *'OK: Graphical menu (Rofi)'* ]]
+[[ "$output" == *'Required failures: 0; advisory warnings: 0'* ]]
 
 # Check Darwin-specific login-shell branch with the actual installer.
 export TEST_PLATFORM=Darwin
