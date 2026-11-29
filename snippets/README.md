@@ -91,7 +91,8 @@ compiled payloads or plists. `--clean` requires confirmation and archives only
 the verified managed set. Review and delete retired archives manually when no
 longer needed. The proof-of-concept `~/Applications/Snippet UUID.app` is
 outside the managed directory; move it to Trash manually if it duplicates the
-generated result. Spotlight may need time to index newly generated apps.
+generated result. If new apps do not appear, check Spotlight indexing and
+make sure `~/Applications` is included in search.
 
 The synchronizer uses the shared XDG configuration, not a temporary
 `DOTFILES_SNIPPETS_FILE` override. No Spotlight shortcuts, indexing settings,
@@ -111,6 +112,13 @@ the clipboard and the script reports failure. A PID check cannot guarantee
 that the original text field is still focused; use copy mode in sensitive
 contexts. No Enter is sent and the clipboard is not restored.
 
+### Retire dmenu-mac
+
+Once the generated apps work from Spotlight, remove the old cask with
+`brew uninstall --cask dmenu-mac` if it is installed. Homebrew Bundle leaves
+unlisted casks installed. The dotfiles installer backs up the former managed
+menu and synchronizer links.
+
 ## KDE Wayland: copy a named snippet
 
 KRunner handles application launch. From your terminal, list snippet names
@@ -127,21 +135,7 @@ is an experiment for a future setup.
 
 ## Linux: Rofi integration
 
-The native `rofi-combi-menu` and `rofi-snippets-modi` commands remain available;
-existing bindings and theme do not need to change. `dotfiles-snippets` without
-a name opens the Rofi selector. The Rofi module uses the shared parser. Its
-selection action still types using `xdotool` (X11). For `ROFI_RETV=2`, it copies
-the evaluated value rather than raw command text. Actual Shift+Enter handling
-depends on Rofi's key configuration. Use `dotfiles-snippets --raw NAME` for
-literal command text.
-
-Optional `--paste` uses Ctrl+V on X11 with `xdotool` only if the original window
-is still focused. It is not suitable for terminals that use Ctrl+Shift+V. On
-Wayland, automatic paste is not attempted; copy mode works with a supported
-clipboard provider.
-
-`dotfiles-menu` and `dotfiles-launcher` are Linux/Rofi interfaces. On macOS,
-Spotlight is the application and snippet launcher.
+See [Rofi](../rofi/) for interactive selection, clipboard, and X11 paste behavior.
 
 ## Tests
 

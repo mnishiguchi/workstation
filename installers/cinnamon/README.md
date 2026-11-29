@@ -1,8 +1,9 @@
-# LMDE launcher shortcuts and power actions
+# Cinnamon launcher shortcuts and power actions
 
 Use Rofi's existing `drun` application search on LMDE Cinnamon and KRunner on
 KDE, with the same Super+Space launcher shortcut. Keep the existing
-`rofi-combi-menu` command supplied by dotfiles; do not install another launcher.
+`rofi-combi-menu` command supplied by dotfiles. Run the commands below from
+`installers/`.
 
 ## Keyboard shortcut
 
@@ -79,4 +80,4 @@ input, execution of all five power actions and a fresh desktop restore still
 need real-machine verification. Tests exercise file installation, adoption,
 conflicts, read-only checks and idempotency without invoking any power command.
 
-Reference: [cinnamon-session-quit manual](https://manpages.debian.org/bookworm/cinnamon-session/cinnamon-session-quit.1.en.html).
+See the [cinnamon-session-quit manual](https://manpages.debian.org/bookworm/cinnamon-session/cinnamon-session-quit.1.en.html).

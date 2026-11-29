@@ -38,4 +38,4 @@ tracked keybindings differ from the current desktop.
 retains XF86Keyboard for switching keyboard layouts. The five files in
 `launcher-actions/` are separately installed by `cinnamon/launcher-actions.sh`
 from the repository root. They are not captured from the live application
-directory. See [LMDE launcher setup](../../docs/lmde-launcher.md).
+directory. See [LMDE launcher setup](../../cinnamon/).

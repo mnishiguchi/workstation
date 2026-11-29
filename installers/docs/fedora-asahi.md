@@ -225,7 +225,7 @@ clangd/Mason behavior, and Erlang/Elixir compilation and smoke tests. Erlang
 crypto/SSL reported OpenSSL 4.0.3. Erlang Observer initialized after wxGTK and
 Mesa development packages were installed; GTK emitted non-fatal state notices.
 
-The [final review worklog](worklog/20261129-fedora-asahi-final-review.md) records
+The [final review worklog](../../docs/worklog/20261129-fedora-asahi-final-review.md) records
 the read-only bootstrap, runtime, KDE and 1Password checks on that machine.
 Application of the complete restore on a fresh installation and logout/login
 acceptance remain pending. CopyQ history and shortcuts, Japanese input in

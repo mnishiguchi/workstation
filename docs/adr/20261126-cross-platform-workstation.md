@@ -15,11 +15,11 @@ Docker and Compose definitions.
 Use CopyQ with separate local histories. On LMDE, install it with APT; on
 macOS, use the official DMG through the optional installer. Normal installation
 preserves quarantine; signature repair is a separate, explicit security
-exception documented in [the CopyQ guide](../copyq.md).
+exception documented in [the CopyQ guide](../../installers/docs/copyq.md).
 
 Use native Docker Engine on LMDE and opt-in Colima on macOS. Colima runs on
 demand, and neither installation nor diagnostics requires a running VM.
-Preserve existing Docker configuration and data. See [the Colima guide](../colima.md).
+Preserve existing Docker configuration and data. See [the Colima guide](../../installers/docs/colima.md).
 
 Use Rofi on Linux and Spotlight on macOS for launching applications and shared
 snippets. Platform-specific launchers remain in dotfiles.
