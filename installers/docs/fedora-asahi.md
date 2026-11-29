@@ -13,8 +13,8 @@ available. On a fresh installation, install Git if needed:
 sudo dnf install git
 mkdir -p "$HOME/Projects"
 cd "$HOME/Projects"
-git clone https://github.com/mnishiguchi/installers.git
-cd installers
+git clone https://github.com/mnishiguchi/workstation.git
+cd workstation/installers
 ```
 
 Run the bootstrap as your regular desktop user. The first check reports what
@@ -29,7 +29,7 @@ the login shell changed, then check again:
 ```
 
 The default restore installs the verified DNF workstation and KDE integration
-packages, FiraCode Nerd Font, the dotfiles checkout, Mise-managed Yazi/shfmt/
+packages, FiraCode Nerd Font, shared dotfile links, Mise-managed Yazi/shfmt/
 resvg, and Fish as the login shell. Use `--skip-shell-change` to keep your
 current login shell. KDE preferences, shortcuts, and browser policies are
 separate opt-in steps. Restore personal files and sign in to applications
@@ -59,8 +59,9 @@ Useful focused commands:
 ./fedora-asahi-bootstrap.sh --only verify
 ```
 
-Set `DOTFILES_DIR` to select an existing checkout or clone destination. The
-bootstrap preserves local changes in the checkout. When managed link targets
+The bootstrap applies configuration from the same checkout. Set
+`DOTFILES_DIR` to an existing checkout only when intentionally using a
+separate configuration revision. When managed link targets
 differ, it prints the dotfiles verification output and applies the links with
 the dotfiles installer's conflict backups under `~/.dotfiles-backup/`.
 
@@ -71,8 +72,8 @@ the dotfiles installer's conflict backups under `~/.dotfiles-backup/`.
 - Mise owns Yazi, shfmt, resvg, and the optional language runtimes.
 - The `build` package manifest contains the native dependencies needed for
   source-built Erlang and Nerves development.
-- `dotfiles` owns shell/editor/terminal configuration, not system packages or
-  KDE's complete desktop state.
+- The repository root holds shell, editor, and terminal configuration.
+  Provisioning and the selected KDE settings live in `installers/`.
 
 The package manifests intentionally do not install Docker, ESP-IDF, OpenOCD,
 AtomVM, or Nerves tooling. Those workflows still need dedicated validation on

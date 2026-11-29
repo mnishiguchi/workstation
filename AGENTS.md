@@ -8,7 +8,10 @@ Separate verified behavior from proposed experiments; test drift detection,
 installation and idempotency where applicable. Never silently replace user
 configuration or remove installed tools merely to achieve uniformity.
 
-This repository owns user configuration, reusable commands and snippets, and
-advisory diagnostics. Leave package installation and desktop restore to
-`installers`. Preserve shared snippet data independently of launcher UI. Run
-focused tests in `tests/` and installer verification after changes.
+Keep user configuration, reusable commands, snippets, and advisory diagnostics
+at the root. Keep system installation, package manifests, desktop integration,
+and restore in `installers/`. Preserve shared snippet data independently of
+launcher UI. Run focused tests in `tests/` and the provisioning checks in
+`installers/test/`, including `(cd installers && ./test/lint.sh)` when editing
+provisioning scripts. Record live platform verification and limitations in
+the [worklogs](docs/README.md).

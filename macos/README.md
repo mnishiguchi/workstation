@@ -1,6 +1,6 @@
 # macOS configuration
 
-Use [installers](https://github.com/mnishiguchi/installers) to install Homebrew
+Use [the provisioning scripts](../installers/) to install Homebrew
 packages, fonts, Mise tools and configure the login shell. This repository
 only manages configuration. There is no second Brewfile to maintain.
 
@@ -46,7 +46,7 @@ its appearance. See [local overrides](../README.md#alacritty-local-overrides).
 
 CopyQ is installed by the `installers` repository, not by `dotfiles/install.sh`.
 On macOS, use the opt-in installer documented in
-[CopyQ on LMDE and macOS](https://github.com/mnishiguchi/installers/blob/main/docs/copyq.md).
+[CopyQ on LMDE and macOS](../installers/docs/copyq.md).
 The official upstream DMG is unsigned; the installer verifies its published
 SHA-512 checksum but does not remove quarantine, ad-hoc sign the app, or bypass
 Gatekeeper. First-launch approval is a deliberate manual step.

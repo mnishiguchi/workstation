@@ -1,10 +1,12 @@
-# Machine setup scripts
+# Provisioning reference
 
 Personal scripts and manifests for rebuilding my LMDE workstation, Fedora Asahi
 Remix ARM64 KDE workstation, and macOS terminal development environment. The
 Fedora bootstrap targets the tested Asahi Remix environment, not generic Fedora.
 
-See [Workstation Philosophy](docs/workstation-philosophy.md) for shared design principles.
+Clone and enter the [workstation repository](../README.md), then run the
+commands on this page from its `installers/` directory. Use the root
+`install.sh` to apply user configuration independently.
 
 ## LMDE workstation restore
 
@@ -19,7 +21,7 @@ sudo reboot
 After logging in again:
 
 ```bash
-cd "$HOME/Projects/installers"
+cd "$HOME/Projects/workstation/installers"
 ./lm-bootstrap.sh --check
 ```
 
@@ -84,8 +86,8 @@ See [CopyQ across LMDE, Fedora Asahi, and macOS](docs/copyq.md) for clipboard ma
 
 Optional extras and native build dependencies are opt-in (`--only optional`,
 `--only build,runtimes`). Run `--only verify` and `dotfiles-doctor` after setup.
-The bootstrap reuses an active dotfiles checkout, preserves local changes, and
-checks Mise tool resolution in a fresh Fish login shell. Re-run `--check` to
+The bootstrap applies configuration from the same checkout and checks Mise
+tool resolution in a fresh Fish login shell. Re-run `--check` to
 verify the managed state.
 
 ## Optional browser extensions

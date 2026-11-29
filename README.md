@@ -1,15 +1,34 @@
-# dotfiles
+# Workstation
 
-My collection of dotfiles for Linux (including LMDE and Fedora Asahi ARM64)
-and macOS.
+Personal workstation configuration and provisioning for LMDE/Cinnamon,
+Fedora Asahi/KDE, and macOS.
 
 See [Workstation Philosophy](docs/workstation-philosophy.md) for shared design principles.
 
 ## Get started
 
+Existing installations can [update their checkout in place](docs/migration.md).
+For a new workstation, clone once and follow the platform guide before running
+the bootstrap. Run the bootstrap as your regular desktop user.
+
 ```bash
-git clone https://github.com/mnishiguchi/dotfiles.git my_dotfiles
-cd my_dotfiles
+git clone https://github.com/mnishiguchi/workstation.git
+cd workstation
+```
+
+| Platform | Guide | Bootstrap check from the repository root |
+| --- | --- | --- |
+| LMDE / Cinnamon | [LMDE 7 clean installation](installers/docs/lmde-clean-install.md) | `./installers/lm-bootstrap.sh --check` |
+| Fedora Asahi / KDE | [Fedora Asahi Remix workstation](installers/docs/fedora-asahi.md) | `./installers/fedora-asahi-bootstrap.sh --check` |
+| macOS | [macOS setup](installers/docs/macos-setup.md) | `./installers/macos-bootstrap.sh --check` |
+
+Run the selected bootstrap without `--check` to apply its default sections.
+See the [provisioning reference](installers/README.md) for optional desktop,
+runtime, browser, and recovery commands.
+
+### Apply configuration independently
+
+```bash
 ./install.sh --check
 ./install.sh
 ./install.sh --verify
@@ -27,9 +46,9 @@ Alacritty, Fish and tmux. Package installation and dotfile linking are separate.
 ## Fedora Asahi Remix
 
 The shared Fish, Alacritty, Neovim and snippet setup works with KDE Plasma
-Wayland on the tested M1 Pro. The [Fedora Asahi workstation guide](https://github.com/mnishiguchi/installers/blob/main/docs/fedora-asahi.md)
+Wayland on the tested M1 Pro. The [Fedora Asahi workstation guide](installers/docs/fedora-asahi.md)
 covers system packages, KDE shortcuts and desktop setup. Run these checks from
-the dotfiles checkout after restoring the workstation:
+the workstation checkout after restoring the workstation:
 
 ```bash
 ./install.sh --verify
@@ -71,13 +90,12 @@ If no override is needed, leave `local.toml` absent. See the
 
 Use [CopyQ](https://copyq.readthedocs.io/) on LMDE and macOS. On Fedora Asahi
 KDE, native Klipper is under evaluation; CopyQ remains installed and checked
-for now. The
-`installers` repository owns package installation; this repository only checks
-that the optional `copyq` CLI is available. The existing LMDE Cinnamon shortcut
+for now. The platform guides cover package installation and `dotfiles-doctor`
+checks whether the optional `copyq` CLI is available. The existing LMDE Cinnamon shortcut
 is Super+V. On Fedora Asahi KDE, keep Super+V for Klipper during evaluation;
 if CopyQ is needed, configure a different shortcut to run `copyq toggle`. On macOS, configure CopyQ's “Show/hide main window” global command
 with Command+Shift+V. See the
-[cross-platform CopyQ guide](https://github.com/mnishiguchi/installers/blob/main/docs/copyq.md).
+[cross-platform CopyQ guide](installers/docs/copyq.md).
 
 Clipboard history can retain passwords, tokens, and other sensitive content.
 Configure and test CopyQ's ignore rules before copying real secrets; they are
@@ -156,7 +174,7 @@ tracks, chapters, and metadata are omitted for simple sharing. You need
 Run `dotfiles-doctor` after setup or an OS upgrade. It reports required tool failures
 and advisory warnings without installing software or changing configuration.
 Docker CLI and Compose checks are advisory and do not contact the daemon. A
-stopped Colima VM is not an error. See the [Colima setup guide](https://github.com/mnishiguchi/installers/blob/main/docs/colima.md).
+stopped Colima VM is not an error. See the [Colima setup guide](installers/docs/colima.md).
 On KDE, `dotfiles-doctor` checks KRunner first. On Linux aarch64 it checks
 the same `/usr/bin/clangd` executable that Neovim uses. Successful checks are
 concise by default, and failure details are shown automatically.
@@ -167,7 +185,7 @@ dotfiles-doctor --verbose  # Show all managed links and executable paths.
 ```
 
 If managed links differ, preview changes with `./install.sh --check --force`
-from the dotfiles checkout, then run `./install.sh`. Use `--force` only after
+from the workstation checkout, then run `./install.sh`. Use `--force` only after
 reviewing any existing-file conflicts; replacements are backed up.
 
 The doctor exits 0 when required checks pass (even with advisory warnings),
@@ -180,7 +198,8 @@ The doctor exits 0 when required checks pass (even with advisory warnings),
 Run `bash tests/platform_test.sh` for cross-platform installer and terminal
 smoke tests and `bash tests/doctor_test.sh` for diagnostic output and exit
 status regressions. Run the other scripts in `tests/` on Linux with their
-respective prerequisites.
+respective prerequisites. Run provisioning tests from `installers/`. See the
+[verification checklist](docs/migration.md#verification) for live platform checks.
 
 ## Conservative Debian/LMDE kernel cleanup
 

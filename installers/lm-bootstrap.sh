@@ -9,7 +9,9 @@ readonly MANIFEST_DIR="$SCRIPT_DIR/manifests"
 readonly APT_MANIFEST="$MANIFEST_DIR/apt-packages.txt"
 readonly FLATPAK_MANIFEST="$MANIFEST_DIR/flatpak-apps.txt"
 readonly MISE_FWUP_PLUGIN_URL="https://github.com/fwup-home/asdf-fwup.git"
-readonly DOTFILES_DIR="$SCRIPT_DIR/../dotfiles"
+readonly DOTFILES_DIR="${DOTFILES_DIR:-$(dirname -- "$SCRIPT_DIR")}"
+# shellcheck source=dotfiles.sh
+source "$SCRIPT_DIR/dotfiles.sh"
 
 readonly -a ALL_SECTIONS=(directories apt dotfiles extras mise flatpak desktop docker shell)
 readonly -a MISE_PREREQUISITE_TOOLS=(
@@ -96,6 +98,8 @@ Examples:
   ./lm-bootstrap.sh
   ./lm-bootstrap.sh --only dotfiles,mise
   ./lm-bootstrap.sh --upgrade
+
+Dotfiles come from this checkout by default. DOTFILES_DIR selects an existing checkout.
 EOF
 }
 
@@ -301,51 +305,14 @@ section_apt() {
 }
 
 section_dotfiles() {
-  local install_output=""
-
-  say "Dotfiles"
-
-  if [[ ! -d "$DOTFILES_DIR/.git" ]]; then
-    if [[ -e "$DOTFILES_DIR" ]]; then
-      fail "$DOTFILES_DIR exists but is not a Git repository"
-    elif [[ "$CHECK" == true ]]; then
-      mark_drift "dotfiles repository is not cloned at $DOTFILES_DIR"
-      return
+  say 'Dotfiles'
+  if ! sync_dotfiles "$DOTFILES_DIR" "$CHECK"; then
+    if [[ "$CHECK" == true ]]; then
+      mark_drift 'dotfiles verification failed or managed state differs'
     else
-      git clone https://github.com/mnishiguchi/dotfiles.git "$DOTFILES_DIR" \
-        || fail "dotfiles clone failed over HTTPS"
-      ok "dotfiles repository cloned"
+      fail 'dotfiles could not be synchronized'
     fi
   fi
-
-  if [[ -n "$(git -C "$DOTFILES_DIR" status --short)" ]]; then
-    warn "dotfiles repository contains local changes; they are being preserved"
-  fi
-
-  if [[ "$CHECK" == true ]]; then
-    if run_script "$DOTFILES_DIR/install.sh" --help | grep -q -- '--verify'; then
-      if ! install_output="$(run_script "$DOTFILES_DIR/install.sh" --verify 2>&1)"; then
-        printf '%s\n' "$install_output" >&2
-        mark_drift "dotfile verification failed or managed state differs"
-      else
-        ok "dotfile links match $DOTFILES_DIR"
-      fi
-    else
-      if ! install_output="$(run_script "$DOTFILES_DIR/install.sh" --force --check 2>&1)"; then
-        printf '%s\n' "$install_output" >&2
-        mark_drift "dotfiles check failed"
-      elif grep -Eq ': (backup|link)[[:space:]]' <<<"$install_output"; then
-        printf '%s\n' "$install_output"
-        mark_drift "dotfile links differ from $DOTFILES_DIR"
-      else
-        ok "dotfile links match $DOTFILES_DIR"
-      fi
-    fi
-    return
-  fi
-
-  run_script "$DOTFILES_DIR/install.sh" --force
-  ok "dotfiles processed with conflict backups enabled"
 }
 
 section_extras() {

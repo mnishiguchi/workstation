@@ -1,6 +1,6 @@
 # LMDE 7 Clean Installation
 
-Reinstall LMDE from `installers` and `dotfiles`, then restore personal data with
+Reinstall LMDE using the workstation checkout, then restore personal data with
 Pika Backup. Timeshift is only an emergency rollback of the old system. The
 bootstrap does not restore personal files, credentials, browser profiles, or
 project repositories.
@@ -19,12 +19,12 @@ project repositories.
 - Capture desktop changes:
 
   ```bash
-  cd "$HOME/Projects/installers"
+  cd "$HOME/Projects/workstation/installers"
   ./lm-desktop-settings.sh capture
   git diff -- manifests/desktop
   ```
 
-- Commit and push both `installers` and `dotfiles`.
+- Commit and push your workstation changes.
 - Disconnect backup drives.
 
 Continue only after the restore test succeeds and all irreplaceable data is
@@ -35,7 +35,7 @@ backed up.
 Connect only the disposable USB drive, then run:
 
 ```bash
-cd "$HOME/Projects/installers"
+cd "$HOME/Projects/workstation/installers"
 ./lm-usb-writer.sh
 ```
 
@@ -56,7 +56,7 @@ the USB, and log in.
 
 ## 4. Restore the system
 
-Install Git and clone the bootstrap repository over HTTPS:
+Install Git and clone the workstation repository over HTTPS:
 
 ```bash
 sudo apt update
@@ -64,8 +64,8 @@ sudo apt install -y git
 
 mkdir -p "$HOME/Projects"
 cd "$HOME/Projects"
-git clone https://github.com/mnishiguchi/installers.git
-cd installers
+git clone https://github.com/mnishiguchi/workstation.git
+cd workstation/installers
 ```
 
 Restore the managed system state:
@@ -121,11 +121,10 @@ from Pika.
 Validate the result:
 
 ```bash
-cd "$HOME/Projects/installers"
+cd "$HOME/Projects/workstation/installers"
 ./lm-bootstrap.sh --check
 
 git status --short
-git -C ../dotfiles status --short
 ssh -T git@github.com
 ```
 

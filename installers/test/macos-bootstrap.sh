@@ -118,7 +118,6 @@ section_build
 grep -F 'Brewfile.optional' "$TMP/brew.log"
 grep -F 'Brewfile.build' "$TMP/brew.log"
 # Consumer checks exit codes, not human output.
-DOTFILES_DIR="$DOTFILES_OVERRIDE"
 mkdir -p "$DOTFILES_DIR"
 git init -q "$DOTFILES_DIR"
 printf '#!/bin/bash\necho "mkdir example"\nexit 0\n' > "$DOTFILES_DIR/install.sh"
@@ -179,42 +178,6 @@ section_shell
 CHECK=true
 section_shell
 [[ "$DRIFT" == 0 ]]
-# Discovery tests run in a child shell so the override and script location
-# are isolated. Use actual Git checkouts and relative compatibility links.
-(
-  unset DOTFILES_DIR
-  export HOME="$TMP/discovery-home"
-  mkdir -p "$HOME/Projects/installers" "$HOME/Projects/dotfiles" "$HOME/.config/fish"
-  # Re-source in a new Bash because configuration variables are readonly.
-  cat > "$TMP/discovery-test.sh" <<'DISCOVERY'
-set -euo pipefail
-source "$1"
-make_checkout() {
-  mkdir -p "$1/fish" "$1/bash"
-  git init -q "$1"
-  touch "$1/install.sh" "$1/fish/config.fish" "$1/bash/bashrc"
-}
-make_checkout "$HOME/Projects/dotfiles"
-ln -s Projects "$HOME/Code"
-ln -s Projects/dotfiles "$HOME/.dotfiles"
-resolve_dotfiles
-[[ "$DOTFILES_DIR" == "$HOME/Projects/dotfiles" ]]
-# A second real checkout with no active links is ambiguous.
-unlink "$HOME/.dotfiles"
-make_checkout "$HOME/.dotfiles"
-if (resolve_dotfiles); then exit 1; fi
-# An active checkout wins over the old sibling, even through a relative link.
-ln -s ../../.dotfiles/fish/config.fish "$HOME/.config/fish/config.fish"
-resolve_dotfiles
-[[ "$DOTFILES_DIR" == "$HOME/.dotfiles" ]]
-# Conflicting managed links are not silently replaced.
-ln -s "$HOME/Projects/dotfiles/bash/bashrc" "$HOME/.bashrc"
-if (resolve_dotfiles); then exit 1; fi
-DISCOVERY
-  # Isolate sibling-checkout discovery from the real workstation.
-  cp "$ROOT/macos-bootstrap.sh" "$HOME/Projects/installers/macos-bootstrap.sh"
-  bash "$TMP/discovery-test.sh" "$HOME/Projects/installers/macos-bootstrap.sh"
-)
 # Ready Mise tools are not reinstalled; reshim is apply-only.
 CHECK=true
 DRIFT=0

@@ -51,7 +51,8 @@ Anyway for that application only.
 
 ## 3. Restore the development environment
 
-From the installers checkout:
+Clone the [workstation repository](../../README.md#get-started) and run these
+commands from its `installers/` directory:
 
 ```bash
 ./macos-bootstrap.sh --only preflight
@@ -86,7 +87,7 @@ dotfiles-macos-snippets-sync --verify
 ```
 
 Press Cmd+Space and search for a result such as `Snippet cmd uuid`. See the
-dotfiles [Spotlight snippet guide](https://github.com/mnishiguchi/dotfiles/blob/main/macos/spotlight-snippets.md)
+dotfiles [Spotlight snippet guide](../../macos/spotlight-snippets.md)
 for details.
 
 After confirming the generated applications work, remove the old dmenu-mac
@@ -100,23 +101,16 @@ The cask is no longer in `manifests/Brewfile`, but Homebrew Bundle does not
 uninstall packages merely because they are absent from a manifest. This
 migration does not automatically remove the application or its preferences.
 
-The bootstrap discovers the active dotfiles checkout from managed shell and
-launcher links. If no active checkout is found, it looks beside installers and
-in `~/Projects/dotfiles`, `~/Code/dotfiles`, and `~/.dotfiles`. Symlink aliases
-are resolved to physical paths, so they are not counted as separate checkouts.
-If no checkout exists, the default clone destination is `../dotfiles`.
-Conflicting active links or multiple candidates without an active checkout
-require an explicit selection, for example:
+The bootstrap applies configuration from the same checkout by default. To
+use a separate existing configuration revision, pass its checkout path:
 
 ```bash
-DOTFILES_DIR="$HOME/Projects/dotfiles" ./macos-bootstrap.sh --only dotfiles --check
+DOTFILES_DIR="$HOME/Projects/local-config" ./macos-bootstrap.sh --only dotfiles --check
 ```
 
-Use a dotfiles revision supporting `install.sh --verify` (exit 0 ready, 3 drift,
-1 error). Ready links are left alone; drift is reconciled with backups and
-verified again. Other verification errors stop replacement. The bootstrap
-never pulls, merges, moves or deletes existing checkouts. Prefer one checkout
-per machine; `~/Projects` is a convenient convention, not a requirement.
+The selected checkout must support `install.sh --verify` (exit 0 ready, 3 drift,
+1 error). Apply mode repairs drift with backups and verifies the result.
+See the [migration guide](../../docs/migration.md) for existing symlinks.
 
 Log out and back in after changing the login shell. If an existing tmux server
 still uses an older shell, use `./macos-bootstrap.sh --only shell --update-tmux`
@@ -235,7 +229,7 @@ For Alacritty startup problems, isolate the terminal from tmux:
 
 ## Repository boundary
 
-`installers` owns package and runtime installation. `dotfiles` owns application
+`installers/` owns package and runtime installation. The repository root holds application
 configuration. Use this repository's Brewfiles as the authoritative manifests.
 The duplicate manifest in dotfiles has been removed.
 On macOS use Homebrew for the font and Mise for Neovim; the older Linux binary
