@@ -117,7 +117,7 @@ section_fonts >/dev/null
 [[ "$DRIFT" == 0 ]]
 
 # Dotfiles verification reuses the explicit checkout and does not clone.
-DOTFILES_TEST_DIR="$DOTFILES_OVERRIDE"
+DOTFILES_TEST_DIR="$DOTFILES_DIR"
 export DOTFILES_MOCK_STATE="$TMP/dotfiles-synchronized"
 mkdir -p "$DOTFILES_TEST_DIR/fish"
 git -C "$DOTFILES_TEST_DIR" init -q

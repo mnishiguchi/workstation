@@ -3,7 +3,7 @@
 Use [CopyQ](https://copyq.readthedocs.io/) on LMDE and macOS. On KDE,
 [evaluate native Klipper](kde-clipboard-evaluation.md) first; CopyQ is retained
 during evaluation. Installation is owned by this `installers` repository;
-`dotfiles` only checks that the `copyq` command is available.
+`dotfiles-doctor` checks that the `copyq` command is available.
 
 ## LMDE 7
 

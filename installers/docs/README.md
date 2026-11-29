@@ -1,6 +1,8 @@
 # Documentation
 
-Personal guides for installing, restoring, and maintaining the workstation.
+Guides for installing, restoring, and maintaining the workstation. See
+[the repository documentation index](../../docs/README.md) for migration
+and configuration guidance.
 
 - [Workstation Philosophy](workstation-philosophy.md)
 - [Fedora Asahi Remix 45 workstation](fedora-asahi.md)

@@ -8,8 +8,9 @@ readonly SCRIPT_DIR
 readonly MANIFEST_DIR="$SCRIPT_DIR/manifests"
 readonly OS_RELEASE_FILE="${OS_RELEASE_FILE:-/etc/os-release}"
 readonly SHELLS_FILE="${SHELLS_FILE:-/etc/shells}"
-readonly DOTFILES_OVERRIDE="${DOTFILES_DIR:-}"
-DOTFILES_DIR=""
+readonly DOTFILES_DIR="${DOTFILES_DIR:-$(dirname -- "$SCRIPT_DIR")}"
+# shellcheck source=dotfiles.sh
+source "$SCRIPT_DIR/dotfiles.sh"
 readonly PACKAGE_MANIFEST="$MANIFEST_DIR/fedora-asahi-packages.txt"
 readonly DESKTOP_MANIFEST="$MANIFEST_DIR/fedora-asahi-desktop-packages.txt"
 readonly BUILD_MANIFEST="$MANIFEST_DIR/fedora-asahi-build-packages.txt"
@@ -58,9 +59,7 @@ Default sections:
 Optional development setup:
   ./fedora-asahi-bootstrap.sh --only build,runtimes
 
-DOTFILES_DIR selects an existing checkout or a clone destination. Without an
-override, the script reuses a managed checkout or looks for ../dotfiles,
-~/Projects/dotfiles, ~/Code/dotfiles, and ~/.dotfiles before cloning.
+Dotfiles come from this checkout by default. DOTFILES_DIR selects an existing checkout.
 USAGE
 }
 
@@ -253,110 +252,15 @@ section_fonts() {
   fi
 }
 
-checkout_path() {
-  local path="$1" root
-  [[ -f "$path/install.sh" ]] || return 1
-  root=$(git -C "$path" rev-parse --show-toplevel 2>/dev/null) || return 1
-  path=$(cd -P -- "$path" && pwd -P) || return 1
-  root=$(cd -P -- "$root" && pwd -P) || return 1
-  [[ "$path" == "$root" ]] || return 1
-  printf '%s\n' "$path"
-}
-
-linked_checkout() {
-  local link="$1" suffix="$2" target root
-  [[ -L "$link" ]] || return 1
-  target=$(readlink "$link") || return 1
-  case "$target" in /*) ;; *) target="$(dirname "$link")/$target" ;; esac
-  case "$target" in */"$suffix") root=${target%/"$suffix"} ;; *) return 1 ;; esac
-  root=$(checkout_path "$root") || return 1
-  [[ "$link" -ef "$root/$suffix" ]] || return 1
-  printf '%s\n' "$root"
-}
-
-resolve_dotfiles() {
-  local candidate root active='' found='' multiple=false seen=$'\n'
-  local config="${XDG_CONFIG_HOME:-$HOME/.config}"
-
-  if [[ -n "$DOTFILES_OVERRIDE" ]]; then
-    DOTFILES_DIR="$DOTFILES_OVERRIDE"
-    if [[ -e "$DOTFILES_DIR" || -L "$DOTFILES_DIR" ]]; then
-      DOTFILES_DIR=$(checkout_path "$DOTFILES_DIR") || fail 'DOTFILES_DIR is not a dotfiles Git checkout'
-    fi
-    return
-  fi
-
-  for candidate in bash fish launcher doctor; do
-    case "$candidate" in
-      bash) root=$(linked_checkout "$HOME/.bashrc" bash/bashrc) || continue ;;
-      fish) root=$(linked_checkout "$config/fish/config.fish" fish/config.fish) || continue ;;
-      launcher) root=$(linked_checkout "$HOME/.local/bin/dotfiles-terminal" bin/dotfiles-terminal) || continue ;;
-      doctor) root=$(linked_checkout "$HOME/.local/bin/dotfiles-doctor" bin/dotfiles-doctor) || continue ;;
-    esac
-    [[ -z "$active" || "$root" == "$active" ]] || fail 'managed links point to different dotfiles checkouts; set DOTFILES_DIR explicitly'
-    active="$root"
-  done
-
-  for candidate in "$SCRIPT_DIR/../dotfiles" "$HOME/Projects/dotfiles" "$HOME/Code/dotfiles" "$HOME/.dotfiles"; do
-    root=$(checkout_path "$candidate") || continue
-    case "$seen" in *$'\n'"$root"$'\n'*) continue ;; esac
-    seen+="$root"$'\n'
-    [[ -z "$found" || "$root" == "$found" ]] || multiple=true
-    found="$root"
-  done
-
-  if [[ -n "$active" ]]; then
-    DOTFILES_DIR="$active"
-  elif [[ "$multiple" == true ]]; then
-    fail 'multiple dotfiles checkouts found; select one with DOTFILES_DIR'
-  elif [[ -n "$found" ]]; then
-    DOTFILES_DIR="$found"
-  else
-    DOTFILES_DIR="$HOME/Projects/dotfiles"
-  fi
-}
-
 section_dotfiles() {
-  local output status=0
   say 'Dotfiles'
-  resolve_dotfiles
-  printf 'Checkout: %s\n' "$DOTFILES_DIR"
-
-  if ! checkout_path "$DOTFILES_DIR" >/dev/null; then
+  if ! sync_dotfiles "$DOTFILES_DIR" "$CHECK"; then
     if [[ "$CHECK" == true ]]; then
-      mark_drift "dotfiles checkout missing: $DOTFILES_DIR"
-      return
+      mark_drift 'dotfiles verification failed or managed state differs'
+    else
+      fail 'dotfiles could not be synchronized'
     fi
-    [[ ! -e "$DOTFILES_DIR" && ! -L "$DOTFILES_DIR" ]] || fail "not a Git checkout: $DOTFILES_DIR"
-    mkdir -p -- "$(dirname -- "$DOTFILES_DIR")"
-    git clone https://github.com/mnishiguchi/dotfiles.git "$DOTFILES_DIR"
-    DOTFILES_DIR=$(checkout_path "$DOTFILES_DIR") || fail 'cloned dotfiles checkout is invalid'
   fi
-
-  [[ -z "$(git -C "$DOTFILES_DIR" status --short)" ]] || warn 'local dotfiles changes are preserved'
-  output="$(bash "$DOTFILES_DIR/install.sh" --verify 2>&1)" || status=$?
-  case "$status" in
-    0) ok 'dotfiles already synchronized' ;;
-    3)
-      printf '%s\n' "$output"
-      if [[ "$CHECK" == true ]]; then
-        mark_drift 'dotfile links or directories differ'
-      else
-        say 'Restoring dotfile links with conflict backups enabled'
-        bash "$DOTFILES_DIR/install.sh" --force
-        bash "$DOTFILES_DIR/install.sh" --verify >/dev/null || fail 'dotfiles still differ after installation'
-        ok 'dotfiles synchronized'
-      fi
-      ;;
-    *)
-      printf '%s\n' "$output" >&2
-      if [[ "$CHECK" == true ]]; then
-        mark_drift 'dotfiles verification failed; update dotfiles to a revision supporting --verify'
-      else
-        fail 'dotfiles verification failed; refusing to replace configuration'
-      fi
-      ;;
-  esac
 }
 
 install_mise_cli() {
@@ -534,8 +438,7 @@ section_verify() {
     mark_drift 'mise is missing'
   fi
 
-  [[ -n "$DOTFILES_DIR" ]] || resolve_dotfiles
-  if [[ -n "$DOTFILES_DIR" && -f "$DOTFILES_DIR/fish/config.fish" ]]; then
+  if [[ -f "$DOTFILES_DIR/fish/config.fish" ]]; then
     if fish -n "$DOTFILES_DIR/fish/config.fish"; then
       ok 'Fish configuration syntax'
     else

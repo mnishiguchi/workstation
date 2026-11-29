@@ -17,7 +17,7 @@ The goal is a consistent development experience, not necessarily an identical so
 - **Preserve what works.** Do not disrupt established workflows simply to achieve consistency across platforms.
 - **Keep changes focused.** Adding support for a new platform should not introduce unrelated changes to existing platforms.
 - **Minimize maintenance.** Prefer distribution-managed packages and official installation methods.
-- **Verify before automating.** Experiment on real hardware before incorporating changes into installers and dotfiles.
+- **Verify before automating.** Experiment on real hardware before incorporating changes into workstation provisioning and configuration.
 - **Be reproducible.** Document intentional customizations and automate them where practical.
 
 ## Platform strategy
@@ -26,7 +26,7 @@ Use the most appropriate implementation for each platform while maintaining fami
 
 | Function | LMDE / Cinnamon | Fedora Asahi / KDE | macOS |
 | --- | --- | --- | --- |
-| Application launcher | Rofi | KRunner | Spotlight |
+| Application launcher | Rofi (Super+Space) | KRunner (Super+Space) | Spotlight |
 | Clipboard history | CopyQ | Klipper (under evaluation) | CopyQ |
 | Screenshots | Existing setup | Spectacle | Native screenshot tool |
 | File manager | Nemo | Dolphin | Finder |
@@ -39,6 +39,8 @@ Use the most appropriate implementation for each platform while maintaining fami
 | Reusable snippets | Shared engine | Shared engine | Shared engine |
 
 Existing LMDE and macOS preferences remain unchanged unless improvements are deliberately planned and validated separately.
+
+On Fedora Asahi, prefer official Slack and Discord web apps in the existing native Brave browser over emulation or unofficial clients, provided they meet the communication workflow. Installation and launcher integration have been verified; calls, notifications and screen sharing are still under evaluation. See [Fedora Asahi desktop applications](../installers/docs/fedora-asahi-applications.md). Account authentication and web app registration remain documented manual steps.
 
 ## Fedora Asahi / KDE integration
 
@@ -57,9 +59,9 @@ Avoid installing third-party applications that merely duplicate satisfactory nat
 
 Evaluate actual workflows before adding or removing dependencies. CopyQ remains in the current Fedora manifest during evaluation; this strategy is not a claim that Klipper has already replaced it.
 
-## Repository responsibilities
+## Module responsibilities
 
-### installers
+### Provisioning in `installers/`
 
 - Platform detection
 - System packages and dependencies
@@ -68,7 +70,7 @@ Evaluate actual workflows before adding or removing dependencies. CopyQ remains 
 - Reproducible desktop settings
 - Installation and verification
 
-### dotfiles
+### User configuration at the repository root
 
 - Shared user configuration
 - Cross-platform scripts and data
@@ -97,7 +99,7 @@ Do not introduce a dependency merely to make different platforms look identical.
 2. Identify gaps in the desired development workflow.
 3. Experiment with practical solutions on real hardware.
 4. Prefer the simplest reliable implementation.
-5. Incorporate verified changes into installers and dotfiles.
+5. Incorporate verified changes into workstation provisioning and configuration.
 6. Test installation, verification, and idempotency.
 7. Preserve compatibility with existing supported platforms.
 8. Document known limitations and outstanding work.
