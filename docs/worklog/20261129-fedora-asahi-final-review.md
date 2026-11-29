@@ -23,6 +23,6 @@ Wayland prerelease, aarch64, 16 KiB kernel pages.
 The live checks were run against the existing workstation. A fresh Fedora
 restore, KDE apply and logout/login cycle, and a live signed 1Password
 install or update remain untested. The
-[workstation guide](../fedora-asahi.md) and
-[desktop application guide](../fedora-asahi-applications.md) track remaining
+[workstation guide](../../installers/docs/fedora-asahi.md) and
+[desktop application guide](../../installers/docs/fedora-asahi-applications.md) track remaining
 hardware, application and development workflow checks.

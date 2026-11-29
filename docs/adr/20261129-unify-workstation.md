@@ -21,9 +21,8 @@ existing configuration checkout supporting `install.sh --verify`.
 Provisioning retains ownership of system packages, runtime setup, and desktop
 restore. The root installer links configuration, and the doctor reports on
 the resulting environment. Both workflows remain independently runnable.
-CI now runs from the repository root, with provisioning jobs using the
-`installers/` directory. The documentation index links historical decisions
-and worklogs in place.
+CI runs from the repository root, with provisioning jobs using the
+`installers/` directory.
 
 Publish by fast-forwarding the renamed dotfiles repository. Confirm hosted
 CI and the live platform checklist before archiving the former installers

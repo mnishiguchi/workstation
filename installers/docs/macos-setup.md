@@ -74,32 +74,8 @@ sets Fish as the login shell and smoke-tests core executables. It never upgrades
 packages, overwrites existing repository changes or changes SSH keys.
 Homebrew may upgrade dependencies required to install packages.
 
-## Spotlight snippet applications
-
-The macOS dotfiles use the built-in Spotlight launcher for applications and
-individual snippet applications. After applying the dotfiles `bin` section,
-generate or refresh the snippet applications with:
-
-```bash
-dotfiles-macos-snippets-sync --check
-dotfiles-macos-snippets-sync
-dotfiles-macos-snippets-sync --verify
-```
-
-Press Cmd+Space and search for a result such as `Snippet cmd uuid`. See the
-dotfiles [Spotlight snippet guide](../../macos/spotlight-snippets.md)
-for details.
-
-After confirming the generated applications work, remove the old dmenu-mac
-cask explicitly if it is still installed:
-
-```bash
-brew uninstall --cask dmenu-mac
-```
-
-The cask is no longer in `manifests/Brewfile`, but Homebrew Bundle does not
-uninstall packages merely because they are absent from a manifest. This
-migration does not automatically remove the application or its preferences.
+For generated Spotlight applications and dmenu-mac migration, see the
+[Spotlight snippet guide](../../snippets/README.md#macos-spotlight-snippet-applications).
 
 The bootstrap applies configuration from the same checkout by default. To
 use a separate existing configuration revision, pass its checkout path:

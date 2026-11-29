@@ -13,11 +13,11 @@ and configuration guidance.
 - [KDE Compact Stats panel monitor](kde-panel-stats.md)
 - [KDE clipboard and snippets evaluation](kde-clipboard-evaluation.md)
 - [LMDE 7 clean installation](lmde-clean-install.md)
-- [LMDE launcher shortcuts and power actions](lmde-launcher.md)
+- [LMDE launcher shortcuts and power actions](../cinnamon/)
 - [NetworkManager connection backup and restore](networkmanager-connections.md)
 - [Browser extensions](browser-extensions.md)
 - [Minimal Brave settings](browser-settings.md)
 - [Browser settings backup](browser-settings-backup.md)
 
-Design decisions are kept in [`adr/`](adr/); dated implementation and
-verification notes are kept in [`worklog/`](worklog/).
+See [decisions](../../docs/adr/) and [worklogs](../../docs/worklog/) for
+design changes and dated verification results.

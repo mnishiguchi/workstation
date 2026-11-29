@@ -1,122 +1,12 @@
 # Provisioning reference
 
-Personal scripts and manifests for rebuilding my LMDE workstation, Fedora Asahi
-Remix ARM64 KDE workstation, and macOS terminal development environment. The
-Fedora bootstrap targets the tested Asahi Remix environment, not generic Fedora.
+Use the [platform setup guides](../docs/README.md#setup) for prerequisites,
+bootstrap commands and verification. Run these scripts as your regular
+desktop user from the workstation checkout. Use the root
+[`install.sh`](../docs/configuration.md) for user configuration alone.
 
-Clone and enter the [workstation repository](../README.md), then run the
-commands on this page from its `installers/` directory. Use the root
-`install.sh` to apply user configuration independently.
-
-## LMDE workstation restore
-
-See [LMDE 7 clean installation](docs/lmde-clean-install.md) for the complete
-installation and recovery procedure.
-
-```bash
-./lm-bootstrap.sh --upgrade
-sudo reboot
-```
-
-After logging in again:
-
-```bash
-cd "$HOME/Projects/workstation/installers"
-./lm-bootstrap.sh --check
-```
-
-LMDE uses Super+Space for Rofi and includes launcher power actions. See
-[LMDE launcher setup](docs/lmde-launcher.md) for a focused update and checks.
-
-## Fedora Asahi Remix 45 (ARM64 / KDE)
-
-See [Fedora Asahi workstation](docs/fedora-asahi.md) for the tested target,
-package ownership, KDE Wayland setup, and remaining acceptance checks.
-
-```bash
-./fedora-asahi-bootstrap.sh --check
-./fedora-asahi-bootstrap.sh
-./fedora-asahi-bootstrap.sh --only build,runtimes
-```
-
-The default restore manages native DNF packages, KDE input/clipboard packages,
-FiraCode Nerd Font, shared dotfiles, Mise-managed Yazi/shfmt/resvg, and the Fish
-login shell. Native build dependencies and language runtimes are an explicit
-follow-up section.
-
-Optional KDE preferences (separate from package installation):
-
-```bash
-./kde/desktop-config.sh --check
-./kde/desktop-config.sh
-```
-
-Optional KDE shortcuts (live D-Bus; see prerequisites in the Fedora Asahi guide):
-
-```bash
-./kde/shortcuts-config.sh --check
-./kde/shortcuts-config.sh
-```
-
-Optional [Compact Stats panel monitor](docs/kde-panel-stats.md):
-
-```bash
-./kde/panel-stats.sh --dry-run
-./kde/panel-stats.sh
-./kde/panel-stats.sh --check
-```
-
-Fcitx5 profile setup remains manual. Klipper is under evaluation; CopyQ
-installation is unchanged.
-
-For Slack, Discord and the optional standalone ARM64 1Password installer, see the
-[Fedora Asahi desktop applications](docs/fedora-asahi-applications.md) guide.
-
-## macOS development environment
-
-See [macOS setup](docs/macos-setup.md) for Homebrew, Alacritty, and prerequisites.
-See [Colima Docker development](docs/colima.md) for optional container tooling.
-See [CopyQ across LMDE, Fedora Asahi, and macOS](docs/copyq.md) for clipboard manager setup and shortcuts.
-
-```bash
-./macos-bootstrap.sh --only preflight
-./macos-bootstrap.sh --check
-./macos-bootstrap.sh
-```
-
-Optional extras and native build dependencies are opt-in (`--only optional`,
-`--only build,runtimes`). Run `--only verify` and `dotfiles-doctor` after setup.
-The bootstrap applies configuration from the same checkout and checks Mise
-tool resolution in a fresh Fish login shell. Re-run `--check` to
-verify the managed state.
-
-## Optional browser extensions
-
-Install the shared 1Password and Save Pinned Tabs baseline in native Linux
-browsers. This is opt-in; it is not part of the platform bootstraps.
-
-```bash
-./user/browser-extensions.sh --browser brave --dry-run
-./user/browser-extensions.sh --browser brave
-./user/browser-extensions.sh --browser brave --check
-```
-
-See [Browser extensions](docs/browser-extensions.md) for other browsers,
-policy conflicts, and manual acceptance checks.
-
-## Optional Brave settings
-
-Disable optional Brave services with native policies, independently of the
-extension baseline. Dark mode and keyboard shortcuts remain unmanaged.
-
-```bash
-./user/browser-settings.sh --dry-run
-./user/browser-settings.sh
-./user/browser-settings.sh --check
-```
-
-See [Minimal Brave settings](docs/browser-settings.md) for the policy scope,
-verification and rollback.
+See the [desktop, browser and recovery guides](docs/README.md) for optional
+setup, policy checks and rollback.
 
 ## Repository map
 
@@ -125,7 +15,7 @@ verification and rollback.
 | [`debian/`](debian/) | System software installers and uninstallers for Debian/LMDE |
 | [`user/`](user/) | Per-user tools, developer setup, and settings backup helpers |
 | [`manifests/`](manifests/) | APT, Homebrew, and Fedora Asahi package manifests; managed Cinnamon/Fcitx state |
-| [`docs/`](docs/) | Restore guides, operational notes, and incident records |
+| [`docs/`](docs/) | Platform setup and recovery guides |
 
 ## Top-level tools
 
@@ -155,10 +45,3 @@ which subcommands elevate privileges in its [guide](docs/networkmanager-connecti
   options are explicit.
 - Keep NetworkManager exports encrypted because connection profiles can contain
   Wi-Fi passwords and VPN secrets.
-
-## Recovery helpers
-
-- [`lm-networkmanager-connections.sh`](lm-networkmanager-connections.sh) safely
-  backs up and restores Wi-Fi, wired, and VPN connection profiles.
-- [`user/browser-settings-backup.sh`](user/browser-settings-backup.sh) makes a
-  settings-only Chrome and Brave backup without copying complete profiles.

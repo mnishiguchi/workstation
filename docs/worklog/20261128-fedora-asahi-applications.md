@@ -16,6 +16,6 @@
 - Notifications, Japanese input, calls, microphone/speakers, camera, sharing
   and session/suspend recovery remain to be tested for both applications.
 - Document the manual restore procedure in
-  [Fedora Asahi desktop applications](../fedora-asahi-applications.md).
+  [Fedora Asahi desktop applications](../../installers/docs/fedora-asahi-applications.md).
   Account authentication and browser registration are intentionally not
   automated. LMDE and macOS behavior is unchanged.
