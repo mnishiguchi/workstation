@@ -174,3 +174,39 @@ with access to the live session. The doctor launched from Bash reported
 `nvim` and `just` missing from PATH despite Mise verifying both.
 The checks left packages and desktop preferences unchanged. Physical shortcut
 tests and profile application on the target hardware remain pending.
+
+### Lightweight smoke test on the MacBook Air
+
+Tested revision `20f1688` on LMDE 7 in Cinnamon/X11. The read-only
+`./installers/lm-bootstrap.sh --profile lightweight --check` exited 1 for
+drift. It verified the dotfile links, Mise-managed Neovim/Yazi/Just, all three
+system Flatpaks, 1Password's official APT source and Yama settings, the Fcitx
+profile, the native `caps:ctrl_modifier` fallback, five launcher entries and
+the Fish login shell. The default lightweight check skipped Docker. Adding
+`--only docker` checked Docker and reported it absent.
+
+- Eight of 47 managed APT packages were absent (`age`, `bat`, `direnv`,
+  `gawk`, `ncdu`, `shellcheck`, `shfmt` and `vim`). APT simulated installing
+  all eight plus two dependencies (`libsigsegv2` and `vim-runtime`), with zero
+  upgrades or removals. The check also reported missing Brave and
+  `diff-so-fancy`.
+- With access to the live Cinnamon runtime, the main Cinnamon snapshot
+  matched. Four applet settings files differed. Calendar and Grouped Window
+  List had changes to `keyOpen` and `pinned-apps`, respectively. Multicore
+  System Monitor had schema differences, and Sound 150 had schema and value
+  differences.
+- The focused LMDE profile, Cinnamon keybindings, launcher actions, XKB and
+  1Password APT source regressions passed. Syntax checks passed for all 71
+  tracked shell scripts. The installer lint wrapper requires ShellCheck,
+  which was absent on this host.
+
+The smoke test used check mode and an APT simulation. Package installation,
+profile application and physical shortcuts were outside this test.
+
+### Git pager follow-up
+
+The personal Git config pipes diffs through `diff-so-fancy`. With the
+command missing, `git diff --cached` failed to display the staged patch.
+Ran `installers/user/diff-so-fancy-install.sh` to install version 1.4.14
+under `~/.local`, then verified the staged patch displayed in a terminal
+using the existing pager configuration.
