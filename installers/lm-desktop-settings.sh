@@ -5,6 +5,8 @@ IFS=$'\n\t'
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 readonly SCRIPT_DIR
+# shellcheck source=lib/xkb-caps.sh
+source "$SCRIPT_DIR/lib/xkb-caps.sh"
 readonly STATE_DIR="$SCRIPT_DIR/manifests/desktop"
 readonly CINNAMON_STATE="$STATE_DIR/cinnamon.dconf"
 readonly FCITX_PROFILE_STATE="$STATE_DIR/fcitx-profile"
@@ -91,6 +93,8 @@ Commands:
   restore             Back up current state, install missing applets, and apply snapshot.
   check               Report differences without changing the machine.
   check-keybindings   Check only /org/cinnamon/desktop/keybindings/.
+  apply-caps          Apply only the native Caps-as-Ctrl policy.
+  check-caps          Check only the native Caps-as-Ctrl policy.
   help                Show this help.
 
 The full snapshot includes Cinnamon panels, themes, keybindings, gestures,
@@ -98,7 +102,8 @@ keyboard and pointer preferences, power settings, Fcitx/Mozc selection, and
 Cinnamon applet settings. The focused keybinding commands update or compare
 only /org/cinnamon/desktop/keybindings/; they do not capture input-source
 layout settings, Fcitx, or applet preferences. The snapshot excludes monitor
-layout, wallpaper paths, clipboard data, caches, session files, and Mozc
+layout, local text scaling, XKB options (Caps policy is applied separately),
+wallpaper paths, clipboard data, caches, session files, and Mozc
 learned-history databases.
 EOF
 }
@@ -198,16 +203,23 @@ capture_cinnamon_to() {
     for path in "${CINNAMON_PATHS[@]}"; do
       dconf dump "${CINNAMON_ROOT}${path}/" | awk -v prefix="$path" '
         /^\[\/\]$/ {
-          print ""
-          print "[" prefix "]"
+          section = "[" prefix "]"
           next
         }
         /^\[/ {
-          print ""
-          print "[" prefix "/" substr($0, 2)
+          section = "[" prefix "/" substr($0, 2)
           next
         }
-        NF { print }
+        section == "[desktop/interface]" && /^text-scaling-factor=/ { next }
+        section == "[desktop/input-sources]" && /^xkb-options=/ { next }
+        NF {
+          if (section != printed) {
+            print ""
+            print section
+            printed = section
+          }
+          print
+        }
       '
     done
   } | normalize_stream >"$destination"
@@ -595,14 +607,48 @@ restore_spice_settings() {
 }
 
 reset_managed_cinnamon() {
-  local key path
+  local key path entries entry
 
   for key in "${CINNAMON_ROOT_KEYS[@]}"; do
     dconf reset "${CINNAMON_ROOT}${key}"
   done
   for path in "${CINNAMON_PATHS[@]}"; do
-    dconf reset -f "${CINNAMON_ROOT}${path}/"
+    case "$path" in
+      desktop/interface|desktop/input-sources)
+        # Do not reset machine-local scaling or unrelated XKB options.
+        entries="$(dconf list "${CINNAMON_ROOT}${path}/")"
+        while IFS= read -r entry; do
+          case "$path/$entry" in
+            */|desktop/interface/text-scaling-factor|desktop/input-sources/xkb-options) continue ;;
+          esac
+          dconf reset "${CINNAMON_ROOT}${path}/$entry"
+        done <<<"$entries"
+        ;;
+      *) dconf reset -f "${CINNAMON_ROOT}${path}/" ;;
+    esac
   done
+}
+
+manage_caps_policy() {
+  local mode="$1" preferred current csv expected
+  preferred="$(xkb_caps_option)" || fail "cannot determine supported XKB Caps Lock policy"
+  current="$(gsettings get org.cinnamon.desktop.input-sources xkb-options)"
+  csv="$(xkb_gvariant_csv "$current")" || fail "unexpected XKB options format: $current"
+  expected="$(xkb_merge_caps "$csv" "$preferred")"
+  if [[ "$csv" == "$expected" ]]; then
+    ok "Caps Lock policy: $preferred"
+  elif [[ "$mode" == check ]]; then
+    mark_drift "Caps Lock policy differs; expected $preferred"
+  else
+    gsettings set org.cinnamon.desktop.input-sources xkb-options "$(xkb_csv_gvariant "$expected")"
+    current="$(gsettings get org.cinnamon.desktop.input-sources xkb-options)"
+    [[ "$(xkb_gvariant_csv "$current")" == "$expected" ]] || fail "could not persist XKB Caps Lock policy"
+    ok "Caps Lock policy: $preferred"
+  fi
+  if [[ "$preferred" != caps:ctrl_shifted_capslock ]]; then
+    warn "XKB preferred Caps Lock option unavailable; using $preferred"
+  fi
+  return 0
 }
 
 restore() {
@@ -616,6 +662,7 @@ restore() {
   require_file "$FCITX_PROFILE_STATE"
   require_file "$SPICES_MANIFEST"
   require_file "$SPICE_SETTINGS_MANIFEST"
+  xkb_caps_option >/dev/null || fail "cannot determine supported XKB Caps Lock policy"
   make_temp_dir
 
   say "Backing up current desktop settings"
@@ -634,9 +681,16 @@ restore() {
 
   say "Restoring Cinnamon settings"
   expanded_state="$TEMP_DIR/cinnamon.dconf"
-  denormalize_stream <"$CINNAMON_STATE" >"$expanded_state"
+  # Defend local settings even if an old or hand-edited snapshot contains them.
+  awk '
+    /^\[/ { section=$0 }
+    section == "[desktop/interface]" && /^text-scaling-factor=/ { next }
+    section == "[desktop/input-sources]" && /^xkb-options=/ { next }
+    { print }
+  ' "$CINNAMON_STATE" | denormalize_stream >"$expanded_state"
   reset_managed_cinnamon
   dconf load -f "$CINNAMON_ROOT" <"$expanded_state"
+  manage_caps_policy restore
   ok "Cinnamon desktop settings restored"
   warn "log out and back in before evaluating input methods and the panel"
 }
@@ -718,6 +772,7 @@ check() {
     capture_cinnamon_to "$current_cinnamon"
     cmp -s -- "$CINNAMON_STATE" "$current_cinnamon" ||
       mark_drift "Cinnamon settings differ from the managed snapshot"
+    manage_caps_policy check
   fi
 
   check_fcitx
@@ -742,6 +797,16 @@ main() {
   restore) restore ;;
   check) check ;;
   check-keybindings) check_keybindings ;;
+  apply-caps)
+    [[ $EUID -ne 0 ]] || fail "run as your normal user, not with sudo"
+    require_cinnamon_schema
+    manage_caps_policy restore
+    ;;
+  check-caps)
+    require_cinnamon_schema
+    manage_caps_policy check
+    return "$DRIFT"
+    ;;
   help | -h | --help) usage ;;
   *)
     usage >&2
@@ -750,4 +815,6 @@ main() {
   esac
 }
 
-main "$@"
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+  main "$@"
+fi

@@ -22,7 +22,6 @@ exec-arg='--'
 
 [desktop/input-sources]
 sources=[('xkb', 'us')]
-xkb-options=['terminate:ctrl_alt_bksp', 'caps:ctrl_modifier']
 
 [desktop/interface]
 cursor-blink-time=1200
@@ -31,7 +30,6 @@ cursor-theme='Bibata-Modern-Classic'
 gtk-enable-primary-paste=false
 gtk-theme='Mint-Y-Dark-Aqua'
 icon-theme='Mint-Y-Sand'
-text-scaling-factor=1.3000000000000003
 
 [desktop/keybindings]
 custom-list=['custom0', 'custom1', 'custom2']
@@ -42,7 +40,7 @@ command='@HOME@/.local/bin/rofi-combi-menu'
 name='rofi-combi-menu'
 
 [desktop/keybindings/custom-keybindings/custom1]
-binding=['Print']
+binding=['Print', '<Super><Shift>s']
 command='flameshot gui'
 name='flameshot gui'
 

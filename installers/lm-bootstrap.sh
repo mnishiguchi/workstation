@@ -6,7 +6,8 @@ IFS=$'\n\t'
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 readonly SCRIPT_DIR
 readonly MANIFEST_DIR="$SCRIPT_DIR/manifests"
-readonly APT_MANIFEST="$MANIFEST_DIR/apt-packages.txt"
+readonly FULL_APT_MANIFEST="$MANIFEST_DIR/apt-packages.txt"
+readonly LIGHTWEIGHT_APT_MANIFEST="$MANIFEST_DIR/apt-packages-lightweight.txt"
 readonly FLATPAK_MANIFEST="$MANIFEST_DIR/flatpak-apps.txt"
 readonly MISE_FWUP_PLUGIN_URL="https://github.com/fwup-home/asdf-fwup.git"
 readonly DOTFILES_DIR="${DOTFILES_DIR:-$(dirname -- "$SCRIPT_DIR")}"
@@ -14,6 +15,7 @@ readonly DOTFILES_DIR="${DOTFILES_DIR:-$(dirname -- "$SCRIPT_DIR")}"
 source "$SCRIPT_DIR/dotfiles.sh"
 
 readonly -a ALL_SECTIONS=(directories apt dotfiles extras mise flatpak desktop docker shell)
+readonly -a CORE_MISE_TOOLS=(neovim@latest yazi@latest just@latest)
 readonly -a MISE_PREREQUISITE_TOOLS=(
   "erlang@28"
 )
@@ -29,7 +31,6 @@ readonly -a MISE_TOOLS=(
   "hugo-extended@latest"
   "java@temurin-17"
   "lazydocker@latest"
-  "neovim@latest"
   "node@24"
   "pipx:esptool@latest"
   "pipx:platformio@latest"
@@ -38,9 +39,10 @@ readonly -a MISE_TOOLS=(
   "ruby@latest"
   "rust@latest"
   "uv@latest"
-  "yazi@latest"
 )
 
+PROFILE=full
+APT_MANIFEST="$FULL_APT_MANIFEST"
 CHECK=false
 RUN_UPGRADE=false
 CHANGE_SHELL=true
@@ -83,6 +85,9 @@ Usage: lm-bootstrap.sh [options]
 Restore this workstation's managed applications, tools, and dotfiles.
 
 Options:
+  --profile <name>        full (default) or lightweight; never removes tools.
+                          Lightweight skips Docker by default and limits APT,
+                          Mise and desktop application provisioning.
   --check                 Report restore drift without changing the machine.
                           Exits 1 when managed state is missing.
   --only <sections>       Run comma-separated sections only.
@@ -96,6 +101,8 @@ Options:
 Examples:
   ./lm-bootstrap.sh --check
   ./lm-bootstrap.sh
+  ./lm-bootstrap.sh --profile lightweight --check
+  ./lm-bootstrap.sh --profile lightweight
   ./lm-bootstrap.sh --only dotfiles,mise
   ./lm-bootstrap.sh --upgrade
 
@@ -109,6 +116,11 @@ parse_args() {
       --check)
         CHECK=true
         shift
+        ;;
+      --profile)
+        [[ $# -ge 2 ]] || fail "--profile requires full or lightweight"
+        case "$2" in full|lightweight) PROFILE="$2" ;; *) fail "unknown profile: $2" ;; esac
+        shift 2
         ;;
       --only)
         [[ $# -ge 2 ]] || fail "--only requires a comma-separated section list"
@@ -167,7 +179,10 @@ section_enabled() {
   local section
   local -a selected=()
 
-  [[ -n "$ONLY_SECTIONS" ]] || return 0
+  if [[ -z "$ONLY_SECTIONS" ]]; then
+    [[ "$PROFILE" != lightweight || "$requested" != docker ]]
+    return
+  fi
   IFS=',' read -r -a selected <<<"$ONLY_SECTIONS"
 
   for section in "${selected[@]}"; do
@@ -398,7 +413,7 @@ mise_tools_ready() {
     rm -rf -- "$mise_check_state"
     return 1
   fi
-  for tool_spec in "${MISE_PREREQUISITE_TOOLS[@]}" "${MISE_TOOLS[@]}"; do
+  for tool_spec in "$@"; do
     requested_version="${tool_spec##*@}"
     tool="${tool_spec%@*}"
     tool="${tool%%\[*}"
@@ -415,7 +430,7 @@ mise_tools_ready() {
 }
 
 check_mise_tools() {
-  if mise_tools_ready; then
+  if mise_tools_ready "$@"; then
     ok "all mise development tools are configured and installed"
   else
     mark_drift "one or more mise development tools need configuration or installation"
@@ -423,15 +438,19 @@ check_mise_tools() {
 }
 
 install_mise_tools() {
-  if mise_tools_ready; then
+  if mise_tools_ready "$@"; then
     ok "mise development tools are already configured and installed"
     return
   fi
 
-  mise use --global --yes "${MISE_PREREQUISITE_TOOLS[@]}" \
-    || fail "mise prerequisite tool installation failed"
-  mise use --global --yes "${MISE_TOOLS[@]}" \
-    || fail "mise development tool installation failed"
+  if [[ "$PROFILE" == full ]]; then
+    mise use --global --yes "${MISE_PREREQUISITE_TOOLS[@]}" \
+      || fail "mise prerequisite tool installation failed"
+    mise use --global --yes "${MISE_TOOLS[@]}" \
+      || fail "mise development tool installation failed"
+  fi
+  mise use --global --yes "${CORE_MISE_TOOLS[@]}" \
+    || fail "mise core tool installation failed"
   ok "mise development tools are configured and installed"
 }
 
@@ -457,6 +476,7 @@ ensure_mise_fwup_plugin() {
 }
 
 section_mise() {
+  local -a selected_tools=("${CORE_MISE_TOOLS[@]}")
   say "mise-managed development tools"
   if ! install_mise_cli; then
     return 0
@@ -465,16 +485,19 @@ section_mise() {
   if ! validate_mise_global_config; then
     return 0
   fi
-  if ! ensure_mise_fwup_plugin; then
-    return 0
+  if [[ "$PROFILE" == full ]]; then
+    if ! ensure_mise_fwup_plugin; then
+      return 0
+    fi
+    selected_tools+=("${MISE_PREREQUISITE_TOOLS[@]}" "${MISE_TOOLS[@]}")
   fi
 
   if [[ "$CHECK" == true ]]; then
-    check_mise_tools
+    check_mise_tools "${selected_tools[@]}"
     return
   fi
 
-  install_mise_tools
+  install_mise_tools "${selected_tools[@]}"
 }
 
 section_flatpak() {
@@ -572,8 +595,10 @@ section_desktop() {
   say "Native desktop applications and settings"
   install_brave
   install_1password
-  install_vscode
-  install_ueberzugpp
+  if [[ "$PROFILE" == full ]]; then
+    install_vscode
+    install_ueberzugpp
+  fi
 
   if [[ "$CHECK" == true ]]; then
     if ! run_script "$SCRIPT_DIR/lm-desktop-settings.sh" check; then
@@ -656,6 +681,9 @@ run_sections() {
 main() {
   parse_args "$@"
   validate_sections
+  if [[ "$PROFILE" == lightweight ]]; then
+    APT_MANIFEST="$LIGHTWEIGHT_APT_MANIFEST"
+  fi
 
   [[ $EUID -ne 0 ]] || fail "run this script as your normal user, not with sudo"
 
@@ -668,6 +696,7 @@ main() {
     say "Restoring managed workstation state"
   fi
 
+  printf "Profile: %s\n" "$PROFILE"
   check_user_state_ownership
   run_sections
 
@@ -684,4 +713,6 @@ main() {
   fi
 }
 
-main "$@"
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+  main "$@"
+fi

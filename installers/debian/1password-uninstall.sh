@@ -15,6 +15,7 @@ set -euo pipefail
 
 PKG="1password"
 REPO_LIST="/etc/apt/sources.list.d/1password.list"
+REPO_SOURCES="/etc/apt/sources.list.d/1password.sources"
 KEYRING="/usr/share/keyrings/1password-archive-keyring.gpg"
 DEBSIG_DIR="/etc/debsig/policies/AC2D62742012EA22"
 DEBSIG_KEYRING="/usr/share/debsig/keyrings/AC2D62742012EA22"
@@ -99,6 +100,11 @@ remove_repo_and_keys() {
     echo_success "Removed repo list: $REPO_LIST"
   else
     echo_success "Repo list not found: $REPO_LIST"
+  fi
+
+  if [ -f "$REPO_SOURCES" ]; then
+    $SUDO rm -f "$REPO_SOURCES"
+    echo_success "Removed Deb822 source: $REPO_SOURCES"
   fi
 
   if [ -f "$KEYRING" ]; then

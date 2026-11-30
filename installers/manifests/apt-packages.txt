@@ -38,6 +38,7 @@ mozc-utils-gui
 ncdu
 peek
 playerctl
+python3
 ripgrep
 rofi
 shellcheck

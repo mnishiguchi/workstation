@@ -9,6 +9,7 @@ and configuration guidance.
 - [Fedora Asahi desktop applications](fedora-asahi-applications.md)
 - [macOS development environment](macos-setup.md)
 - [Colima Docker development](colima.md)
+- [Codex CLI setup](codex-cli.md)
 - [CopyQ on LMDE, Fedora Asahi, and macOS](copyq.md)
 - [KDE Compact Stats panel monitor](kde-panel-stats.md)
 - [KDE clipboard and snippets evaluation](kde-clipboard-evaluation.md)

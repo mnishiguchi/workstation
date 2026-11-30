@@ -10,6 +10,8 @@ export FAKE_KDE_STATE="$fixture/state" FAKE_KDE_WRITES="$fixture/writes"
 mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$XDG_DATA_DIRS/applications" "$FAKE_KDE_STATE" "$fixture/bin"
 touch "$XDG_DATA_DIRS/applications/org.fcitx.Fcitx5.desktop" "$FAKE_KDE_WRITES"
 export PATH="$fixture/bin:$PATH"
+export XKB_RULES_FILE="$fixture/evdev.lst"
+printf "  caps:ctrl_modifier fallback\n  caps:ctrl_shifted_capslock preferred\n" > "$XKB_RULES_FILE"
 cat > "$fixture/bin/id" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' 1000
@@ -63,6 +65,7 @@ fi
 mkdir -p "$FAKE_KDE_STATE/kwinrc/Desktops" "$FAKE_KDE_STATE/kwinrc/Xwayland" "$FAKE_KDE_STATE/kxkbrc/Layout"
 printf 'keep-this-id\n' > "$FAKE_KDE_STATE/kwinrc/Desktops/Id_1"
 printf '1.7\n' > "$FAKE_KDE_STATE/kwinrc/Xwayland/Scale"
+printf 'compose:ralt,caps:ctrl_modifier\n' > "$FAKE_KDE_STATE/kxkbrc/Layout/Options"
 printf 'intl\n' > "$FAKE_KDE_STATE/kxkbrc/Layout/VariantList"
 "$script" > "$fixture/apply.log"
 "$script" --check > "$fixture/check.log"
@@ -70,11 +73,22 @@ grep -q 'Managed KDE settings are ready' "$fixture/check.log"
 [[ $(cat "$FAKE_KDE_STATE/kwinrc/Desktops/Id_1") == keep-this-id ]]
 [[ $(cat "$FAKE_KDE_STATE/kwinrc/Xwayland/Scale") == 1.7 ]]
 [[ -z $(cat "$FAKE_KDE_STATE/kxkbrc/Layout/VariantList") ]]
+[[ $(cat "$FAKE_KDE_STATE/kxkbrc/Layout/Options") == compose:ralt,caps:ctrl_shifted_capslock ]]
 [[ $(cat "$FAKE_KDE_STATE/kwinrc/Desktops/Number") == 3 ]]
 [[ $(cat "$FAKE_KDE_STATE/kwinrc/Wayland/InputMethod") == "$XDG_DATA_DIRS/applications/org.fcitx.Fcitx5.desktop" ]]
 : > "$FAKE_KDE_WRITES"
 "$script" > "$fixture/rerun.log"
 [[ ! -s "$FAKE_KDE_WRITES" ]]
+# Old XKB: native fallback is compliant; return to preferred when available.
+printf 'caps:ctrl_modifier fallback\n' > "$XKB_RULES_FILE"
+if "$script" --check > /dev/null; then exit 1; fi
+"$script" > /dev/null
+[[ $(cat "$FAKE_KDE_STATE/kxkbrc/Layout/Options") == compose:ralt,caps:ctrl_modifier ]]
+"$script" --check > /dev/null
+printf 'caps:ctrl_shifted_capslock preferred\n' >> "$XKB_RULES_FILE"
+"$script" > /dev/null
+[[ $(cat "$FAKE_KDE_STATE/kxkbrc/Layout/Options") == compose:ralt,caps:ctrl_shifted_capslock ]]
+: > "$FAKE_KDE_WRITES"
 if XDG_SESSION_TYPE=x11 "$script" > /dev/null 2>&1; then
   echo 'Expected non-Wayland session rejection' >&2; exit 1
 fi

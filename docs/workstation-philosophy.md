@@ -14,7 +14,7 @@ intentional differences and distinguish verified behavior from experiments.
 | --- | --- | --- | --- |
 | Launcher | Rofi (Super+Space) | KRunner (Super+Space) | Spotlight |
 | Clipboard history | CopyQ | Klipper under evaluation, CopyQ installed | CopyQ |
-| Screenshots | Existing setup | Spectacle | Native screenshot tool |
+| Screenshots | Flameshot (Super+Shift+S, Print) | Spectacle (Super+Shift+S) | Native screenshot tool |
 | File manager | Nemo | Dolphin | Finder |
 | System packages | APT | DNF | Homebrew |
 
@@ -27,6 +27,21 @@ CopyQ's scripting are examples of capabilities to evaluate separately. Use the
 official Slack and Discord web apps in Brave while evaluating calls,
 notifications and screen sharing. See the
 [Fedora Asahi applications guide](../installers/docs/fedora-asahi-applications.md).
+
+## Consistency across machines
+
+Prefer Caps Lock as Ctrl with Shift+Caps Lock retaining ordinary Caps Lock
+(`caps:ctrl_shifted_capslock`) on XKB desktops. When the native rules lack it,
+use `caps:ctrl_modifier` until the preferred option is available. Do not patch
+system XKB or add remapping services just to remove this difference. macOS has
+no native XKB equivalent; its keyboard behavior is managed separately.
+
+Display text scaling, hardware drivers and optional development toolchains
+are local choices. LMDE supports a lightweight profile without changing the
+shared dotfiles, application sources, security or shortcut policy. The full
+profile remains the default. A working older machine need not match a new
+machine's performance; prioritize productive use and tested backups over
+exhaustive benchmarking.
 
 ## Repository boundaries
 

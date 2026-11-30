@@ -74,8 +74,28 @@ Restore the managed system state:
 ./lm-bootstrap.sh --upgrade
 ```
 
+For a secondary or resource-constrained workstation, select the lightweight
+profile instead (the default, `full`, retains the established toolchain):
+
+```bash
+./lm-bootstrap.sh --profile lightweight --check
+./lm-bootstrap.sh --profile lightweight --upgrade
+```
+
+The lightweight profile installs the core APT manifest, shared dotfiles,
+font and diff extras, Mise-managed Neovim/Yazi/Just, system Flatpak Slack,
+Discord and Pika Backup, Brave, 1Password, Cinnamon/Fcitx settings and Fish.
+It skips VS Code, Überzug++, Docker and the full runtime/build/embedded tools
+by default. These are not removed if already installed. The profile also
+controls what `--check` expects. `--only` explicitly selects sections within
+the chosen profile (for example, `--profile lightweight --only docker` opts
+into Docker). Omitting `--profile` retains full behavior, including for
+`--only mise` and `--only desktop`.
+
 Use `--skip-shell-change` to keep Bash temporarily; see `--help` for selective
-restoration.
+restoration. Install Codex CLI separately using the
+[official standalone installer](https://developers.openai.com/codex/cli)
+as described in [Codex CLI setup](codex-cli.md).
 
 After the bootstrap completes, sign in to 1Password using the Emergency Kit and
 allow vault data to synchronize from the Family account. Do not restore
@@ -93,6 +113,18 @@ sudo reboot
 Before reconnecting the backup drive or restoring personal configuration, log
 in to the rebooted system and verify that the desktop, file manager, terminal,
 browser, keyboard input, and managed shortcuts work normally.
+
+Set text scaling locally using Cinnamon settings; it is not captured or
+reset by the shared snapshot. For example, 100% on the 1440x900 MacBook Air
+and 130% on the ThinkPad were selected during live setup. Confirm Caps Lock
+acts as Ctrl and, when supported, Shift+Caps Lock toggles Caps Lock. LMDE 7
+with `xkb-data 2.42-1` uses the compatibility option; a later native XKB update
+can be adopted using `./lm-desktop-settings.sh apply-caps`.
+
+Check Super+Shift+S opens Flameshot (Print is retained where present),
+Super+V opens CopyQ, Super+Enter opens the terminal, and Japanese conversion
+works in a real application. Run `dotfiles-doctor`, `codex --version`, and the
+selected profile's `--check`. Docker is advisory in the doctor when omitted.
 
 Check Super+Space opens Rofi and the power actions appear in its application
 search. See [LMDE launcher setup](../cinnamon/) for targeted changes and
@@ -118,11 +150,12 @@ sign in through the Emergency Kit and let the Family account synchronize vault
 data. Clone published projects from GitHub and restore only local-only work
 from Pika.
 
-Validate the result:
+Validate the result using the profile selected for the initial restore:
 
 ```bash
 cd "$HOME/Projects/workstation/installers"
 ./lm-bootstrap.sh --check
+# For a lightweight restore, use ./lm-bootstrap.sh --profile lightweight --check.
 
 git status --short
 ssh -T git@github.com
