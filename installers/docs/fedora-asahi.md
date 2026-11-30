@@ -129,7 +129,8 @@ values differ. Applying the color scheme uses Plasma's color scheme utility.
 It does not copy generated desktop IDs, monitor settings, tiling layouts,
 window decoration or complete configuration files. The intended keyboard
 layout is US with Caps Lock as an additional Ctrl and Shift+Caps Lock as
-regular Caps Lock.
+regular Caps Lock when supported by native XKB rules. The desktop script
+falls back to `caps:ctrl_modifier` on older XKB and preserves unrelated options.
 
 `--check` reads persisted effective values and returns nonzero for drift.
 It does not verify live behavior. If changes were applied, log out and back

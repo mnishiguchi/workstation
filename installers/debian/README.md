@@ -19,6 +19,19 @@ System-wide installers invoke `sudo` for the operations that require it.
 | Überzug++ | `ueberzugpp-install.sh` | — | Debian 13/LMDE 7 package for Yazi image previews in terminals |
 | Visual Studio Code | `vscode-install.sh` | `vscode-uninstall.sh` | Official Debian package; user-data removal is interactive |
 
+## 1Password APT sources
+
+The installer accepts one active official repository entry in either
+`1password.list` (legacy) or `1password.sources` (Deb822). New configurations
+use Deb822. The package can maintain its own `.sources` file; valid existing
+entries are preserved. If both formats contain the same valid active entry,
+repair comments out the legacy entry and retains the Deb822 file. Conflicting
+active entries or an explicitly disabled Deb822 source need manual review;
+`--check` is read-only. The check covers the two 1Password-specific filenames,
+not arbitrary additional APT source files. Signing-key fingerprint validation
+on installation, debsig and Yama settings are unchanged. The uninstaller
+removes both formats unless `--keep-repo` is specified.
+
 ## Überzug++
 
 The installer configures the package author's [Open Build Service repository](https://software.opensuse.org/download.html?project=home%3Ajustkidding&package=ueberzugpp)

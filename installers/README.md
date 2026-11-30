@@ -26,7 +26,7 @@ setup, policy checks and rollback.
 | [`macos/colima-setup.sh`](macos/colima-setup.sh) | Optional Colima CLI setup (does not start a VM) |
 | [`bin/colima-smoke-test`](bin/colima-smoke-test) | Disposable Docker Compose integration test |
 | [`macos/copyq-install.sh`](macos/copyq-install.sh) | Verify/install the official CopyQ macOS DMG; optional, explicit nested-signature repair |
-| [`lm-bootstrap.sh`](lm-bootstrap.sh) | Restore or check the managed workstation state by section |
+| [`lm-bootstrap.sh`](lm-bootstrap.sh) | Restore or check LMDE full/lightweight profiles by section |
 | [`lm-desktop-settings.sh`](lm-desktop-settings.sh) | Capture, restore, or compare Cinnamon and Fcitx settings |
 | [`lm-networkmanager-connections.sh`](lm-networkmanager-connections.sh) | Back up, encrypt, and restore NetworkManager profiles |
 | [`lm-usb-writer.sh`](lm-usb-writer.sh) | Download, authenticate, write, and verify an LMDE installer USB |

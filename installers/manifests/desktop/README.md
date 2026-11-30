@@ -39,3 +39,16 @@ retains XF86Keyboard for switching keyboard layouts. The five files in
 `launcher-actions/` are separately installed by `cinnamon/launcher-actions.sh`
 from the repository root. They are not captured from the live application
 directory. See [LMDE launcher setup](../../cinnamon/).
+
+## Portable input policy and local display settings
+
+The snapshot does not capture, reset or enforce `text-scaling-factor` or
+`xkb-options`. Keep display scaling local. The restore/check workflow manages
+Caps Lock separately, using native XKB rules to select
+`caps:ctrl_shifted_capslock` or `caps:ctrl_modifier`, and preserving other
+XKB options. `apply-caps` and `check-caps` perform this focused operation
+without restoring the desktop. A fallback is not drift when the preferred
+option is unavailable.
+
+Flameshot uses both `Print` and `<Super><Shift>s`. The latter is the primary
+portable shortcut. Do not recapture a Print-only configuration.

@@ -45,10 +45,20 @@ for dir in "${data_dirs[@]}"; do
 done
 [[ -n "$fcitx_desktop" ]] || fail 'Fcitx5 desktop entry missing in XDG_DATA_DIRS'
 
+script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+# shellcheck source=lib/xkb-caps.sh
+source "$script_dir/../lib/xkb-caps.sh"
+preferred_caps="$(xkb_caps_option)" || fail 'Cannot determine supported XKB Caps Lock policy'
+current_options="$(kreadconfig6 --file kxkbrc --group Layout --key Options --default '')"
+merged_options="$(xkb_merge_caps "$current_options" "$preferred_caps")"
+if [[ "$preferred_caps" != caps:ctrl_shifted_capslock ]]; then
+  printf '  [review] Preferred Caps Lock option unavailable; using %s\n' "$preferred_caps"
+fi
+
 # The only managed keys. Do not copy complete config files or desktop UUIDs.
 # The delimiter keeps spaces and empty values intact.
 readonly -a settings=(
-  'kxkbrc|Layout|Options|caps:ctrl_shifted_capslock'
+  "kxkbrc|Layout|Options|$merged_options"
   'kxkbrc|Layout|ResetOldOptions|true'
   'kxkbrc|Layout|LayoutList|us'
   'kxkbrc|Layout|VariantList|'

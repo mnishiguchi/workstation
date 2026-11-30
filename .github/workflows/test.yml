@@ -67,6 +67,11 @@ jobs:
         run: bash test/lm-desktop-settings-keybindings-test.sh
       - name: Test Cinnamon launcher actions without executing power commands
         run: bash test/cinnamon-launcher-actions.sh
+      - name: Test LMDE profiles, XKB policy and APT source reconciliation
+        run: |
+          bash test/lm-bootstrap-profile.sh
+          bash test/xkb-caps.sh
+          bash test/1password-repo.sh
 
   macos-bootstrap:
     strategy:

@@ -5,7 +5,8 @@ bootstrap scripts.
 
 - `browser-extensions.json`: shared browser extension inventory (Chromium IDs and Firefox add-on slugs).
 - `brave-settings.json`: six native Brave policies for optional services.
-- `apt-packages.txt`: LMDE system packages.
+- `apt-packages.txt`: full LMDE system packages.
+- `apt-packages-lightweight.txt`: core subset for `--profile lightweight`.
 - `flatpak-apps.txt`: LMDE desktop applications.
 - `Brewfile`: macOS CLI tools, native build dependencies and terminal font.
 - `fedora-asahi-packages.txt`: tested Fedora Asahi Remix 45 ARM64 core workstation packages.

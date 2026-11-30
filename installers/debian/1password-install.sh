@@ -8,7 +8,8 @@
 set -euo pipefail
 
 REPO_LIST="/etc/apt/sources.list.d/1password.list"
-REPO_ENTRY="deb [arch=amd64 signed-by=/usr/share/keyrings/1password-archive-keyring.gpg] https://downloads.1password.com/linux/debian/amd64 stable main"
+REPO_SOURCES="/etc/apt/sources.list.d/1password.sources"
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 KEY_URL="https://downloads.1password.com/linux/keys/1password.asc"
 KEY_FINGERPRINT="3FEF9748469ADBE15DA7CA80AC2D62742012EA22"
 KEYRING="/usr/share/keyrings/1password-archive-keyring.gpg"
@@ -84,8 +85,46 @@ pkg_installed() {
   dpkg-query -W -f='${db:Status-Abbrev}' "$1" 2>/dev/null | grep -q '^ii '
 }
 
+repo_status() {
+  python3 "$SCRIPT_DIR/1password-repo.py" "$REPO_LIST" "$REPO_SOURCES"
+}
+
 repo_is_configured() {
-  [ -f "$REPO_LIST" ] && grep -Fxq "$REPO_ENTRY" "$REPO_LIST"
+  local status
+  status="$(repo_status)" || return 1
+  [[ "$status" == legacy || "$status" == deb822 ]]
+}
+
+# The package may migrate a legacy entry to Deb822 during installation.
+# Preserve its file and disable only the previously validated legacy entry.
+reconcile_repo() {
+  local status
+  status="$(repo_status)" || exit 1
+  case "$status" in
+    legacy|deb822) ;;
+    duplicate)
+      $SUDO sed -i -E '/^[[:space:]]*deb[[:space:]]/s/^/# /' "$REPO_LIST"
+      ;;
+    missing)
+      if [[ -e "$REPO_SOURCES" || -L "$REPO_SOURCES" ]]; then
+        echo_failure "Existing inactive $REPO_SOURCES; review and enable it explicitly."
+        exit 1
+      fi
+      $SUDO tee "$REPO_SOURCES" >/dev/null <<EOF
+Types: deb
+URIs: https://downloads.1password.com/linux/debian/amd64
+Suites: stable
+Components: main
+Architectures: amd64
+Signed-By: $KEYRING
+EOF
+      ;;
+    *)
+      echo_failure "Unexpected or duplicate entries in $REPO_LIST or $REPO_SOURCES; review manually."
+      exit 1
+      ;;
+  esac
+  repo_is_configured || { echo_failure "APT source reconciliation failed."; exit 1; }
 }
 
 sysctl_setting_is_persistent() {
@@ -109,7 +148,7 @@ check_state() {
   if repo_is_configured; then
     echo_success "Official stable apt repository is configured."
   else
-    echo_failure "Expected stable apt repository entry is missing from $REPO_LIST."
+    echo_failure "Expected exactly one active official stable entry in $REPO_LIST or $REPO_SOURCES."
     state=1
   fi
 
@@ -158,11 +197,6 @@ check_state() {
 }
 
 ensure_prereqs() {
-  if [ "$(dpkg --print-architecture)" != "amd64" ]; then
-    echo_failure "This installer currently supports amd64 only."
-    exit 1
-  fi
-
   echo_heading "Preparing prerequisites..."
   $SUDO apt-get update -yqq
   $SUDO apt-get install -y curl gnupg ca-certificates >/dev/null
@@ -186,8 +220,7 @@ ensure_repo_and_policy() {
   fi
 
   $SUDO gpg --batch --yes --dearmor --output "$KEYRING" "$TEMP_KEY"
-  echo "$REPO_ENTRY" |
-    $SUDO tee "$REPO_LIST" >/dev/null
+  reconcile_repo
 
   $SUDO mkdir -p "$DEBSIG_DIR" "$DEBSIG_KEYRING"
   curl -fsSL https://downloads.1password.com/linux/debian/debsig/1password.pol |
@@ -218,7 +251,9 @@ install_or_update() {
 }
 
 main() {
+  local status
   parse_args "$@"
+  command -v python3 >/dev/null || { echo_failure "python3 is required to inspect APT sources."; exit 1; }
 
   if [ "$CHECK" = true ]; then
     if check_state; then
@@ -229,10 +264,29 @@ main() {
     exit 1
   fi
 
+  if [ "$(dpkg --print-architecture)" != amd64 ]; then
+    echo_failure "This installer currently supports amd64 only."
+    exit 1
+  fi
   require_sudo
+  # Refuse conflicting source files before APT reads them.
+  status="$(repo_status)" || { echo_failure "APT source inspection failed."; exit 1; }
+  case "$status" in
+    conflict) echo_failure "Review conflicting 1Password APT sources before installing."; exit 1 ;;
+    duplicate) reconcile_repo ;;
+    missing)
+      if [[ -e "$REPO_SOURCES" || -L "$REPO_SOURCES" ]]; then
+        echo_failure "Existing inactive $REPO_SOURCES; review and enable it explicitly."
+        exit 1
+      fi
+      ;;
+    legacy|deb822) ;;
+    *) echo_failure "Unknown APT source inspection result."; exit 1 ;;
+  esac
   ensure_prereqs
   ensure_repo_and_policy
   install_or_update
+  reconcile_repo
   ensure_yama_ptrace_scope
 
   if ! check_state; then
@@ -244,4 +298,6 @@ main() {
   echo "Launch from your menu or run: 1password"
 }
 
-main "$@"
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+  main "$@"
+fi
