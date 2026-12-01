@@ -1,0 +1,2 @@
+# Keep the backup and restore workflow available on lightweight LMDE.
+org.gnome.World.PikaBackup

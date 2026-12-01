@@ -83,14 +83,27 @@ profile instead (the default, `full`, retains the established toolchain):
 ```
 
 The lightweight profile installs the core APT manifest, shared dotfiles,
-font and diff extras, Mise-managed Neovim/Yazi/Just, system Flatpak Slack,
-Discord and Pika Backup, Brave, 1Password, Cinnamon/Fcitx settings and Fish.
-It skips VS Code, Überzug++, Docker and the full runtime/build/embedded tools
-by default. These are not removed if already installed. The profile also
+font and diff extras, Mise-managed Neovim/Yazi/Just, Pika Backup as a system
+Flatpak, Brave, 1Password, Cinnamon/Fcitx settings and Fish. Slack and Discord
+are optional desktop clients. The profile also skips VS Code, Überzug++,
+Docker and the full runtime/build/embedded tools by default. Switching
+profiles preserves installed applications and their data. The profile also
 controls what `--check` expects. `--only` explicitly selects sections within
 the chosen profile (for example, `--profile lightweight --only docker` opts
 into Docker). Omitting `--profile` retains full behavior, including for
-`--only mise` and `--only desktop`.
+`--only flatpak`, which manages Slack, Discord and Pika Backup.
+
+On the MacBook Air, open [Slack](https://app.slack.com/) and
+[Discord](https://discord.com/app) in the browser you already use. In Brave,
+use **Menu > Save and Share > Install page as app** if you want a dedicated
+window. Quit the desktop clients during the trial and check notifications
+after idle and suspend, voice calls, and screen sharing. For Slack huddles,
+Slack documents [Chrome support on Linux](https://slack.com/help/articles/4402059015315-Use-huddles-in-Slack).
+If you use Chrome, try [Memory Saver](https://support.google.com/chrome/answer/12929150)
+and keep a site active if tab deactivation interferes with its notifications.
+Keep a desktop client available if your workflow needs it. To install one
+individually, run `flatpak install --system flathub com.slack.Slack` or
+`flatpak install --system flathub com.discordapp.Discord`.
 
 Use `--skip-shell-change` to keep Bash temporarily; see `--help` for selective
 restoration. Install Codex CLI separately using the

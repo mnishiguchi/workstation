@@ -68,4 +68,57 @@ PROFILE=full
 section_desktop
 grep -Fx vscode "$tmp/desktop"
 grep -Fx ueberzugpp "$tmp/desktop"
+
+# Both modes use the selected Flatpak manifest, including with --only flatpak.
+# The sudo stub below records install calls instead of invoking flatpak.
+# shellcheck disable=SC2032
+flatpak() {
+  [[ "$1" == info && "$2" == --system ]]
+  printf '%s\n' "$3" >> "$tmp/flatpak-check"
+  [[ "$3" == org.gnome.World.PikaBackup && "$pika_installed" == true ]]
+}
+sudo() {
+  local IFS=' '
+  [[ "$1" == flatpak ]] || return 1
+  printf '%s\n' "$*" >> "$tmp/flatpak-install"
+}
+
+pika_installed=true
+parse_args --profile lightweight --only flatpak --check
+[[ "$APT_MANIFEST" == "$LIGHTWEIGHT_APT_MANIFEST" ]]
+run_sections
+[[ "$CHECK_DRIFT" == 0 ]]
+printf '%s\n' org.gnome.World.PikaBackup > "$tmp/expected"
+cmp "$tmp/flatpak-check" "$tmp/expected"
+
+pika_installed=false
+run_sections
+[[ "$CHECK_DRIFT" == 1 ]]
+
+pika_installed=true
+CHECK_DRIFT=0
+: > "$tmp/flatpak-check"
+parse_args --profile full --only flatpak --check
+[[ "$APT_MANIFEST" == "$FULL_APT_MANIFEST" ]]
+run_sections
+[[ "$CHECK_DRIFT" == 1 ]]
+printf '%s\n' com.discordapp.Discord com.slack.Slack org.gnome.World.PikaBackup > "$tmp/expected"
+cmp "$tmp/flatpak-check" "$tmp/expected"
+
+CHECK=false
+for profile in lightweight full; do
+  : > "$tmp/flatpak-install"
+  parse_args --profile "$profile" --only flatpak
+  run_sections
+  {
+    echo 'flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo'
+    if [[ "$profile" == full ]]; then
+      echo 'flatpak install --system --noninteractive --assumeyes --or-update flathub com.discordapp.Discord'
+      echo 'flatpak install --system --noninteractive --assumeyes --or-update flathub com.slack.Slack'
+    fi
+    echo 'flatpak install --system --noninteractive --assumeyes --or-update flathub org.gnome.World.PikaBackup'
+  } > "$tmp/expected"
+  cmp "$tmp/flatpak-install" "$tmp/expected"
+done
+
 echo 'LMDE profile regression checks passed.'
