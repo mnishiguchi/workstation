@@ -8,7 +8,8 @@ readonly SCRIPT_DIR
 readonly MANIFEST_DIR="$SCRIPT_DIR/manifests"
 readonly FULL_APT_MANIFEST="$MANIFEST_DIR/apt-packages.txt"
 readonly LIGHTWEIGHT_APT_MANIFEST="$MANIFEST_DIR/apt-packages-lightweight.txt"
-readonly FLATPAK_MANIFEST="$MANIFEST_DIR/flatpak-apps.txt"
+readonly FULL_FLATPAK_MANIFEST="$MANIFEST_DIR/flatpak-apps.txt"
+readonly LIGHTWEIGHT_FLATPAK_MANIFEST="$MANIFEST_DIR/flatpak-apps-lightweight.txt"
 readonly MISE_FWUP_PLUGIN_URL="https://github.com/fwup-home/asdf-fwup.git"
 readonly DOTFILES_DIR="${DOTFILES_DIR:-$(dirname -- "$SCRIPT_DIR")}"
 # shellcheck source=dotfiles.sh
@@ -43,6 +44,7 @@ readonly -a MISE_TOOLS=(
 
 PROFILE=full
 APT_MANIFEST="$FULL_APT_MANIFEST"
+FLATPAK_MANIFEST="$FULL_FLATPAK_MANIFEST"
 CHECK=false
 RUN_UPGRADE=false
 CHANGE_SHELL=true
@@ -87,7 +89,7 @@ Restore this workstation's managed applications, tools, and dotfiles.
 Options:
   --profile <name>        full (default) or lightweight; never removes tools.
                           Lightweight skips Docker by default and limits APT,
-                          Mise and desktop application provisioning.
+                          Mise, Flatpak and desktop application provisioning.
   --check                 Report restore drift without changing the machine.
                           Exits 1 when managed state is missing.
   --only <sections>       Run comma-separated sections only.
@@ -149,6 +151,17 @@ parse_args() {
         ;;
     esac
   done
+
+  case "$PROFILE" in
+    full)
+      APT_MANIFEST="$FULL_APT_MANIFEST"
+      FLATPAK_MANIFEST="$FULL_FLATPAK_MANIFEST"
+      ;;
+    lightweight)
+      APT_MANIFEST="$LIGHTWEIGHT_APT_MANIFEST"
+      FLATPAK_MANIFEST="$LIGHTWEIGHT_FLATPAK_MANIFEST"
+      ;;
+  esac
 }
 
 section_is_known() {
@@ -681,9 +694,6 @@ run_sections() {
 main() {
   parse_args "$@"
   validate_sections
-  if [[ "$PROFILE" == lightweight ]]; then
-    APT_MANIFEST="$LIGHTWEIGHT_APT_MANIFEST"
-  fi
 
   [[ $EUID -ne 0 ]] || fail "run this script as your normal user, not with sudo"
 

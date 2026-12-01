@@ -55,3 +55,11 @@ Native support is determined by installed rules, not a distribution name.
 Offline tests cover the policy and source formats; package-manager and live
 session validation on actual machines remains necessary. See the dated
 [MacBook Air worklog](../worklog/20261130-macbook-air-lmde7.md).
+
+## 2026-12-01 amendment
+
+Require Pika Backup in both profiles and manage the Slack and Discord
+Flatpaks in `full`. On a lightweight machine, prefer the web clients and
+keep the desktop clients optional for notifications, calls, or sharing if
+needed. Apply the same manifest to install and check modes. Existing apps
+and their data are preserved when switching profiles.

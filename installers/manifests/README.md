@@ -7,7 +7,8 @@ bootstrap scripts.
 - `brave-settings.json`: six native Brave policies for optional services.
 - `apt-packages.txt`: full LMDE system packages.
 - `apt-packages-lightweight.txt`: core subset for `--profile lightweight`.
-- `flatpak-apps.txt`: LMDE desktop applications.
+- `flatpak-apps.txt`: full LMDE desktop applications.
+- `flatpak-apps-lightweight.txt`: Pika Backup for `--profile lightweight`.
 - `Brewfile`: macOS CLI tools, native build dependencies and terminal font.
 - `fedora-asahi-packages.txt`: tested Fedora Asahi Remix 45 ARM64 core workstation packages.
 - `fedora-asahi-desktop-packages.txt`: KDE Wayland Fcitx5/Mozc and CopyQ packages.
