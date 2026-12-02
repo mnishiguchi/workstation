@@ -10,7 +10,8 @@ Usage: git backup [--dry-run] [OUTPUT_DIRECTORY]
 
 Create a timestamped .tar.gz snapshot of the current Git working tree.
 Includes tracked files (with uncommitted changes) and non-ignored untracked
-files. Excludes Git metadata, ignored untracked files, and missing files.
+files, including in initialized submodules. Excludes Git metadata, ignored
+untracked files, and missing files.
 
 Options:
   -n, --dry-run   Print the selected paths without creating a backup.
@@ -21,7 +22,8 @@ The output directory must be outside the repo; an existing archive is
 never overwritten.
 
 Requires Git and GNU tar (macOS: brew install gnu-tar).
-Submodules and nested Git repositories are rejected, not silently skipped.
+Uninitialized submodules count as missing. Unregistered nested Git
+repositories are rejected.
 This is a working-tree snapshot: Git commits, branches, staged state,
 and ignored files are NOT backed up.
 HELP
@@ -69,39 +71,67 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-# Capture command failures instead of using process substitution, which can
-# hide a failed git invocation.
-git -C "$repo_root" ls-files --cached --others --exclude-standard --deduplicate -z > "$scratch/candidates"
-git -C "$repo_root" ls-files --stage -z > "$scratch/index"
+collect_files() {
+  local worktree=$1 prefix=$2 depth=$3
+  local entry path relative_path parent full_path submodule child_root contents
+  local -a submodules=()
 
-while IFS= read -r -d '' entry; do
-  if [[ $entry == '160000 '* ]]; then
-    fail "submodule detected: ${entry#*$'\t'} (back up submodules separately)"
-  fi
-done < "$scratch/index"
+  # Each recursion level keeps its own lists. Redirecting Git's output first
+  # ensures enumeration failures abort the backup.
+  git -C "$worktree" ls-files --cached --others --exclude-standard --deduplicate -z > "$scratch/candidates.$depth"
+  git -C "$worktree" ls-files --stage -z > "$scratch/index.$depth"
+  while IFS= read -r -d '' entry; do
+    if [[ $entry == '160000 '* ]]; then
+      submodules+=("${entry#*$'\t'}")
+    fi
+  done < "$scratch/index.$depth"
+
+  while IFS= read -r -d '' path; do
+    relative_path=$prefix$path
+    # Reject directory symlinks before reading a file or entering a submodule.
+    parent=$path
+    while [[ $parent == */* ]]; do
+      parent=${parent%/*}
+      [[ ! -L "$worktree/$parent" ]] || fail "symlinked parent directory: $prefix$parent"
+    done
+
+    full_path=$worktree/$path
+    for submodule in ${submodules[@]+"${submodules[@]}"}; do
+      [[ $path == "$submodule" ]] || continue
+      [[ ! -L $full_path ]] || fail "symlinked submodule: $relative_path"
+      if [[ -e $full_path/.git || -L $full_path/.git ]]; then
+        # Preserve trailing newlines in paths while capturing Git's output.
+        child_root=$(git -C "$full_path" rev-parse --show-toplevel && printf '.') ||
+          fail "could not read submodule: $relative_path"
+        [[ $child_root == "$full_path"$'\n.' ]] || fail "invalid submodule worktree: $relative_path"
+        collect_files "$full_path" "$relative_path/" "$((depth + 1))"
+      else
+        if [[ -d $full_path ]]; then
+          contents=$(find "$full_path" -mindepth 1 -maxdepth 1 -print -quit)
+          [[ -z $contents ]] || fail "uninitialized submodule contains files: $relative_path"
+        elif [[ -e $full_path ]]; then
+          fail "submodule path is not a directory: $relative_path"
+        fi
+        (( missing_count += 1 ))
+      fi
+      continue 2
+    done
+
+    if [[ -L $full_path || -f $full_path ]]; then
+      printf '%s\0' "$relative_path" >> "$scratch/files"
+      (( file_count += 1 ))
+    elif [[ -e $full_path ]]; then
+      fail "directory or special-file entry (possibly a nested Git repo): $relative_path"
+    else
+      (( missing_count += 1 ))
+    fi
+  done < "$scratch/candidates.$depth"
+}
 
 file_count=0
 missing_count=0
 : > "$scratch/files"
-while IFS= read -r -d '' relative_path; do
-  # A tracked file below a directory replaced by a symlink could otherwise
-  # cause tar to read data OUTSIDE the repository. Reject this situation.
-  parent=$relative_path
-  while [[ $parent == */* ]]; do
-    parent=${parent%/*}
-    [[ ! -L "$repo_root/$parent" ]] || fail "symlinked parent directory: $parent"
-  done
-
-  full_path=$repo_root/$relative_path
-  if [[ -L $full_path || -f $full_path ]]; then
-    printf '%s\0' "$relative_path" >> "$scratch/files"
-    (( file_count += 1 ))
-  elif [[ -e $full_path ]]; then
-    fail "directory or special-file entry (possibly a nested Git repo): $relative_path"
-  else
-    (( missing_count += 1 ))
-  fi
-done < "$scratch/candidates"
+collect_files "$repo_root" '' 0
 
 (( file_count > 0 )) || fail 'no files are available to back up'
 
