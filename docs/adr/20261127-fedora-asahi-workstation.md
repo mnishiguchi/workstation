@@ -31,3 +31,14 @@ The base restore is reproducible for the tested Asahi KDE environment while
 leaving optional native builds and unverified embedded/container workflows
 explicit. Existing LMDE and macOS bootstraps remain independent. Hardware
 acceptance and a fresh-session restore remain manual follow-up work.
+
+## 2026-12-06 follow-up
+
+The embedded experiments justify an opt-in `embedded` section in the same
+bootstrap, using a dedicated native package manifest and the LMDE full
+profile's existing Mise tool choices. Manage only workstation dependencies
+and serial-group membership; leave SDK versions, source trees, application
+libraries and cross-compiler artifacts to their official installers or
+projects. Keep default and lightweight profiles unchanged. Do not replace
+Fedora's zlib-ng for a test that asserts exact compressed bytes. See the
+[embedded worklog](../worklog/20261206-fedora-asahi-embedded.md).

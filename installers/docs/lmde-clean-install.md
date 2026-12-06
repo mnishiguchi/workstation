@@ -105,6 +105,11 @@ Keep a desktop client available if your workflow needs it. To install one
 individually, run `flatpak install --system flathub com.slack.Slack` or
 `flatpak install --system flathub com.discordapp.Discord`.
 
+For embedded development on the full profile, see the
+[embedded development guide](embedded-development.md) for versioned ESP-IDF,
+Mix archives, serial permissions and diagnostics. The lightweight profile
+remains unchanged.
+
 Use `--skip-shell-change` to keep Bash temporarily; see `--help` for selective
 restoration. Install Codex CLI separately using the
 [official standalone installer](https://developers.openai.com/codex/cli)

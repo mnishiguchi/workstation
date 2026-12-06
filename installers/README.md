@@ -21,7 +21,7 @@ setup, policy checks and rollback.
 
 | Script | Purpose |
 | --- | --- |
-| [`fedora-asahi-bootstrap.sh`](fedora-asahi-bootstrap.sh) | Restore or check the tested Fedora Asahi Remix ARM64 KDE workstation |
+| [`fedora-asahi-bootstrap.sh`](fedora-asahi-bootstrap.sh) | Restore or check the tested Fedora Asahi Remix ARM64 KDE workstation; optional `embedded` section |
 | [`macos-bootstrap.sh`](macos-bootstrap.sh) | Restore or check the macOS terminal development environment |
 | [`macos/colima-setup.sh`](macos/colima-setup.sh) | Optional Colima CLI setup (does not start a VM) |
 | [`bin/colima-smoke-test`](bin/colima-smoke-test) | Disposable Docker Compose integration test |

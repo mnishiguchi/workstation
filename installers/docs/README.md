@@ -6,6 +6,7 @@ and configuration guidance.
 
 - [Workstation Philosophy](workstation-philosophy.md)
 - [Fedora Asahi Remix 45 workstation](fedora-asahi.md)
+- [Linux embedded development (Nerves, ESP-IDF, AtomVM, PlatformIO)](embedded-development.md)
 - [Fedora Asahi desktop applications](fedora-asahi-applications.md)
 - [macOS development environment](macos-setup.md)
 - [Colima Docker development](colima.md)

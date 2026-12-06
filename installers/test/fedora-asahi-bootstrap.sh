@@ -42,12 +42,22 @@ rpm() {
 }
 sudo() {
   (IFS=' '; printf '%s\n' "$*") >>"$TMP/dnf.log"
+  if [[ "$1" == usermod && "$2" == -aG && "$3" == dialout && "$4" == testuser ]]; then
+    touch "$TMP/dialout-member"
+    return 0
+  fi
   [[ "$1" == dnf && "$2" == install && "$3" == --assumeyes ]] || return 2
   shift 3
   printf '%s\n' "$@" >>"$TMP/installed-packages"
 }
 fc-list() { printf '%s\n' 'FiraCode Nerd Font Mono:style=Regular'; }
-getent() { printf 'testuser:x:1000:1000::%s:%s\n' "$HOME" "$TMP/bin/fish"; }
+getent() {
+  if [[ "$1" == group && "$2" == dialout ]]; then
+    printf '%s\n' 'dialout:x:20:'
+    return 0
+  fi
+  printf 'testuser:x:1000:1000::%s:%s\n' "$HOME" "$TMP/bin/fish"
+}
 
 # Target detection accepts only Fedora Asahi Remix on aarch64.
 section_preflight
@@ -78,6 +88,10 @@ if (parse_args --only unknown >/dev/null 2>&1); then exit 1; fi
 CHECK=false
 CHANGE_SHELL=true
 ONLY=''
+
+# Embedded development is opt-in, not part of the default restore.
+if section_enabled embedded; then exit 1; fi
+(parse_args --only embedded; section_enabled embedded)
 
 # Check mode reports missing packages without invoking DNF.
 CHECK=true
@@ -174,6 +188,17 @@ mise() {
         mv -- "$MISE_STATE.next" "$MISE_STATE" || return 2
       done
       ;;
+    plugins)
+      case "$2" in
+        ls) [[ "$3" == --urls ]] || return 2; cat "$TMP/plugins" ;;
+        install)
+          [[ "$3" == fwup && "$4" == "$MISE_FWUP_PLUGIN_URL" ]] || return 2
+          printf 'fwup %s\n' "$4" > "$TMP/plugins"
+          printf '%s\n' 'plugin install' >> "$TMP/mise.log"
+          ;;
+        *) return 2 ;;
+      esac
+      ;;
     reshim) printf '%s\n' 'reshim' >>"$TMP/mise.log" ;;
     *) return 2 ;;
   esac
@@ -195,6 +220,58 @@ DRIFT=0
 section_mise >/dev/null
 section_runtimes >/dev/null
 [[ "$DRIFT" == 0 ]]
+
+# Embedded provisioning checks without installing and preserves default sections.
+touch "$TMP/plugins"
+id() {
+  case "$1" in
+    -un) printf '%s\n' testuser ;;
+    -Gn)
+      if [[ $# == 2 && -f "$TMP/dialout-member" ]]; then
+        printf '%s\n' 'testuser dialout'
+      else
+        printf '%s\n' testuser
+      fi
+      ;;
+    *) return 2 ;;
+  esac
+}
+cp "$TMP/dnf.log" "$TMP/embedded-dnf-before"
+cp "$TMP/mise.log" "$TMP/embedded-mise-before"
+CHECK=true
+DRIFT=0
+section_embedded >/dev/null
+[[ "$DRIFT" == 1 && ! -e "$TMP/dialout-member" && ! -s "$TMP/plugins" ]]
+cmp "$TMP/embedded-dnf-before" "$TMP/dnf.log"
+cmp "$TMP/embedded-mise-before" "$TMP/mise.log"
+CHECK=false
+DRIFT=0
+section_embedded >/dev/null
+[[ -e "$TMP/dialout-member" ]]
+rpm -q --quiet mbedtls-devel
+rpm -q --quiet squashfs-tools
+rpm -q --quiet tio
+mise_tools_ready "${MISE_EMBEDDED_TOOLS[@]}"
+[[ $(grep -c '^plugin install$' "$TMP/mise.log") == 1 ]]
+[[ $(grep -c '^use ' "$TMP/mise.log") == 4 ]]
+cp "$TMP/dnf.log" "$TMP/embedded-dnf-after"
+section_embedded >/dev/null
+cmp "$TMP/embedded-dnf-after" "$TMP/dnf.log"
+[[ $(grep -c '^plugin install$' "$TMP/mise.log") == 1 ]]
+[[ $(grep -c '^use ' "$TMP/mise.log") == 4 ]]
+CHECK=true
+DRIFT=0
+section_embedded >/dev/null
+[[ "$DRIFT" == 0 ]]
+# Unexpected plugin sources are not overwritten.
+printf '%s\n' 'fwup https://example.invalid/fwup.git' > "$TMP/plugins"
+CHECK=true
+DRIFT=0
+section_embedded >/dev/null
+[[ "$DRIFT" == 1 ]]
+CHECK=false
+if (section_embedded >/dev/null 2>&1); then exit 1; fi
+grep -Fxq 'fwup https://example.invalid/fwup.git' "$TMP/plugins"
 
 # Missing Mise in check mode is reported as drift without aborting the audit.
 has() { [[ "$1" != mise ]] && command -v "$1" >/dev/null 2>&1; }
