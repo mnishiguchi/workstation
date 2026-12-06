@@ -8,6 +8,13 @@ awk '
   /^\[/ { rofi = ($0 == "[desktop/keybindings/custom-keybindings/custom0]") }
   rofi && /^binding=/ { print }
 ' "$source_root/manifests/desktop/cinnamon.dconf" | grep -Fx "binding=['<Super>space']" >/dev/null
+lock_settings=$(awk '
+  /^\[/ { section = $0 }
+  section == "[desktop/keybindings]" && /^looking-glass-keybinding=/ { print }
+  section == "[desktop/keybindings/media-keys]" && /^screensaver=/ { print }
+' "$source_root/manifests/desktop/cinnamon.dconf")
+grep -Fx 'looking-glass-keybinding=@as []' <<< "$lock_settings" >/dev/null
+grep -Fx "screensaver=['<Super>l', '<Control><Alt>l', 'XF86ScreenSaver']" <<< "$lock_settings" >/dev/null
 scratch="$(mktemp -d "${TMPDIR:-/tmp}/lm-desktop-keybindings-test.XXXXXX")"
 trap 'rm -rf -- "$scratch"' EXIT
 
