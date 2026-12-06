@@ -143,6 +143,8 @@ Check Super+Space opens Rofi and the power actions appear in its application
 search. See [LMDE launcher setup](../cinnamon/) for targeted changes and
 safe verification.
 
+Check that both Super+L and Ctrl+Alt+L lock the screen; unlock between checks.
+
 Resolve any problems before restoring application configuration so bootstrap
 issues can be distinguished from restored user state.
 

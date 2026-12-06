@@ -33,6 +33,7 @@ icon-theme='Mint-Y-Sand'
 
 [desktop/keybindings]
 custom-list=['custom0', 'custom1', 'custom2']
+looking-glass-keybinding=@as []
 
 [desktop/keybindings/custom-keybindings/custom0]
 binding=['<Super>space']
@@ -50,6 +51,7 @@ command='copyq show'
 name='copyq show'
 
 [desktop/keybindings/media-keys]
+screensaver=['<Super>l', '<Control><Alt>l', 'XF86ScreenSaver']
 screenreader=@as []
 screenshot=@as []
 terminal=['<Primary><Alt>t', '<Super>Return', '<Super>t']

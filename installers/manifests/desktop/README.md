@@ -40,6 +40,9 @@ retains XF86Keyboard for switching keyboard layouts. The five files in
 from the repository root. They are not captured from the live application
 directory. See [LMDE launcher setup](../../cinnamon/).
 
+Super+L and Ctrl+Alt+L lock the screen, with XF86ScreenSaver retained.
+The Looking Glass shortcut is disabled to avoid a conflict with Super+L.
+
 ## Portable input policy and local display settings
 
 The snapshot does not capture, reset or enforce `text-scaling-factor` or
