@@ -1,0 +1,19 @@
+# Optional embedded development packages tested on Fedora Asahi Remix 45.
+# fwup and native/ESP32 builds (base compiler packages live in the build manifest)
+libmnl-devel
+libconfuse-devel
+libarchive-devel
+help2man
+bison
+flex
+gperf
+ninja-build
+patch
+ccache
+mbedtls-devel
+libusb1-devel
+# Nerves firmware tooling and USB serial access
+squashfs-tools
+uboot-tools
+usbutils
+tio

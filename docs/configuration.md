@@ -15,6 +15,10 @@ are backed up under `~/.dotfiles-backup/<host>/`.
 Run `dotfiles-doctor` from a fresh login shell after setup or an OS upgrade.
 Use `--verbose` to see all managed links and resolved executables. Docker and
 Compose checks are advisory and work with a stopped Colima VM.
+Use `dotfiles-doctor --embedded` for opt-in Linux embedded tool version and
+active dialout membership checks. These are advisory too; no device is opened
+and no SDK is activated. Use the platform bootstrap's `--check` for managed
+package and Mise state.
 
 | Check | Ready | Drift or failure | Usage error |
 | --- | --- | --- | --- |

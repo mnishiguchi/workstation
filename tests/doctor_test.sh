@@ -9,6 +9,7 @@ export XDG_CONFIG_HOME="$HOME/.config" XDG_CACHE_HOME="$HOME/.cache"
 export XDG_DATA_HOME="$HOME/.local/share" XDG_STATE_HOME="$HOME/.local/state"
 export SHELL=/usr/bin/fish
 export TEST_PLATFORM=Linux
+unset IDF_PATH
 export XDG_CURRENT_DESKTOP=X-Cinnamon
 mkdir -p "$HOME" "$scratch/mock"
 cat > "$scratch/mock/uname" <<'SH'
@@ -133,6 +134,35 @@ output=$(NO_COMPOSE=yes "$doctor" 2>&1)
 output=$(BROKEN_TOOL=docker "$doctor" 2>&1)
 [[ "$output" == *'Warning: Docker CLI version check failed'* ]]
 [[ "$output" == *'Required failures: 0; advisory warnings: 1'* ]]
+
+# Optional embedded diagnostics do not affect the default doctor or require a device.
+for tool in elixir mix fwup rebar3 esptool pio tio mksquashfs lsusb; do
+  ln -s tool "$scratch/mock/$tool"
+done
+rm "$scratch/mock/id"
+cat > "$scratch/mock/id" <<'SH'
+#!/bin/sh
+case "$1" in
+  -Gn) echo 'testuser dialout';;
+  -un) echo testuser;;
+  *) exit 2;;
+esac
+SH
+chmod +x "$scratch/mock/id"
+output=$("$doctor" --embedded 2>&1)
+[[ "$output" == *'OK: Embedded tool fwup'* && "$output" == *'OK: Active dialout membership'* ]]
+[[ "$output" == *'ESP-IDF not active'* && "$output" == *'Required failures: 0; advisory warnings: 0'* ]]
+output=$(IDF_PATH="$scratch/missing-sdk" "$doctor" --embedded 2>&1)
+[[ "$output" == *'Warning: IDF_PATH is set but the SDK export script is missing.'* ]]
+output=$(BROKEN_TOOL=esptool "$doctor" --embedded 2>&1)
+[[ "$output" == *'Warning: Embedded tool esptool failed its version check'* ]]
+[[ "$output" == *'Required failures: 0; advisory warnings: 1'* ]]
+rm "$scratch/mock/pio"
+output=$("$doctor" --embedded 2>&1)
+[[ "$output" == *'Warning: Embedded tool missing: pio'* ]]
+[[ "$output" == *'Required failures: 0; advisory warnings: 1'* ]]
+output=$("$doctor" 2>&1)
+[[ "$output" != *'Embedded tool'* && "$output" == *'Required failures: 0; advisory warnings: 0'* ]]
 
 # KDE uses KRunner rather than treating the absence of Rofi as a problem.
 # A PATH shadow must never be reported as Neovim's system clangd.

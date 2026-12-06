@@ -13,6 +13,7 @@ bootstrap scripts.
 - `fedora-asahi-packages.txt`: tested Fedora Asahi Remix 45 ARM64 core workstation packages.
 - `fedora-asahi-desktop-packages.txt`: KDE Wayland Fcitx5/Mozc and CopyQ packages.
 - `fedora-asahi-build-packages.txt`: native build dependencies, including wxGTK/Mesa for Erlang Observer.
+- `fedora-asahi-embedded-packages.txt`: optional Nerves/AtomVM/ESP32 build dependencies and USB serial tools (`--only embedded`).
 - `Brewfile.colima`: optional Colima and Docker CLI tools (`--only colima`).
 
 CopyQ is managed by APT on LMDE (`copyq` and `copyq-plugins`), DNF on Fedora

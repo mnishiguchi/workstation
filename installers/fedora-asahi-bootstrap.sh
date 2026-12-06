@@ -14,8 +14,11 @@ source "$SCRIPT_DIR/dotfiles.sh"
 readonly PACKAGE_MANIFEST="$MANIFEST_DIR/fedora-asahi-packages.txt"
 readonly DESKTOP_MANIFEST="$MANIFEST_DIR/fedora-asahi-desktop-packages.txt"
 readonly BUILD_MANIFEST="$MANIFEST_DIR/fedora-asahi-build-packages.txt"
+readonly EMBEDDED_MANIFEST="$MANIFEST_DIR/fedora-asahi-embedded-packages.txt"
+readonly MISE_FWUP_PLUGIN_URL="https://github.com/fwup-home/asdf-fwup.git"
+readonly -a MISE_EMBEDDED_TOOLS=(fwup@latest rebar@latest pipx:esptool@latest pipx:platformio@latest)
 readonly -a DEFAULT_SECTIONS=(preflight directories packages desktop fonts dotfiles mise shell verify)
-readonly -a ALL_SECTIONS=(preflight directories packages desktop fonts dotfiles mise build runtimes shell verify)
+readonly -a ALL_SECTIONS=(preflight directories packages desktop fonts dotfiles mise build runtimes embedded shell verify)
 readonly -a MISE_TOOLS=(yazi@latest shfmt@latest github:linebender/resvg@0.50.0)
 readonly -a MISE_RUNTIMES=(erlang@28 elixir@1.19.5-otp-28 node@24 python@3.12 ruby@latest go@latest rust@latest uv@latest)
 
@@ -49,7 +52,7 @@ Options:
   --check                 Report managed-state drift without changing the system.
   --only <sections>       Run comma-separated sections in dependency order:
                           preflight,directories,packages,desktop,fonts,dotfiles,
-                          mise,build,runtimes,shell,verify
+                          mise,build,runtimes,embedded,shell,verify
   --skip-shell-change     Do not set Fish as the login shell.
   -h, --help              Show this help.
 
@@ -58,6 +61,7 @@ Default sections:
 
 Optional development setup:
   ./fedora-asahi-bootstrap.sh --only build,runtimes
+  ./fedora-asahi-bootstrap.sh --only embedded  # after build,runtimes
 
 Dotfiles come from this checkout by default. DOTFILES_DIR selects an existing checkout.
 USAGE
@@ -370,6 +374,71 @@ section_runtimes() {
     # Elixir's OTP-specific build must follow the Erlang toolchain installation.
     manage_mise "${MISE_RUNTIMES[0]}"
     manage_mise "${MISE_RUNTIMES[@]:1}"
+  fi
+}
+
+# Keep the same fwup plugin source as the LMDE full profile. Never replace an
+# existing plugin from a different source.
+ensure_mise_fwup_plugin() {
+  local plugins plugin_url
+  plugins=$(cd "$HOME" && mise plugins ls --urls) || fail 'cannot inspect Mise plugins'
+  plugin_url=$(awk '$1 == "fwup" { print $2; exit }' <<<"$plugins")
+  if [[ "$plugin_url" == "$MISE_FWUP_PLUGIN_URL" ]]; then
+    ok 'Mise fwup plugin is installed'
+  elif [[ "$CHECK" == true ]]; then
+    mark_drift 'Mise fwup plugin missing or using an unexpected source'
+    return 1
+  elif [[ -n "$plugin_url" ]]; then
+    fail "Mise fwup plugin uses unexpected source: $plugin_url"
+  else
+    (cd "$HOME" && mise plugins install fwup "$MISE_FWUP_PLUGIN_URL") || fail 'Mise fwup plugin installation failed'
+    plugins=$(cd "$HOME" && mise plugins ls --urls) || fail 'cannot verify Mise plugins'
+    plugin_url=$(awk '$1 == "fwup" { print $2; exit }' <<<"$plugins")
+    [[ "$plugin_url" == "$MISE_FWUP_PLUGIN_URL" ]] || fail 'Mise fwup plugin source could not be verified'
+    ok 'Mise fwup plugin installed'
+  fi
+}
+
+section_embedded() {
+  local target username groups
+  say 'Optional embedded development tools'
+  if ! build_prerequisites_ready; then
+    if [[ "$CHECK" == true ]]; then mark_drift 'native build dependencies missing; run --only build,runtimes,embedded'; return; fi
+    fail 'native build dependencies missing; run --only build,runtimes,embedded'
+  fi
+  install_mise_cli
+  has mise || return 0 # Missing Mise already reported by check mode.
+  if ! has jq || ! mise_tools_ready python@3.12; then
+    if [[ "$CHECK" == true ]]; then mark_drift 'jq or Mise Python 3.12 missing; run packages and runtimes first'; return; fi
+    fail 'jq and Mise Python 3.12 are required; run packages and runtimes first'
+  fi
+  target="${XDG_CONFIG_HOME:-$HOME/.config}/mise/config.toml"
+  if [[ -L "$target" || (-e "$target" && ! -f "$target") ]]; then
+    if [[ "$CHECK" == true ]]; then mark_drift "not a regular mise config: $target"; return; fi
+    fail "not a regular mise config: $target"
+  fi
+  section_packages_from_manifest "$EMBEDDED_MANIFEST" 'Embedded native dependencies and serial tools'
+  if ensure_mise_fwup_plugin; then
+    manage_mise "${MISE_EMBEDDED_TOOLS[@]}"
+  fi
+
+  # Check the account database, not just the current login's supplementary groups.
+  username=$(id -un)
+  if ! getent group dialout >/dev/null; then
+    if [[ "$CHECK" == true ]]; then mark_drift 'dialout group is missing'; return; fi
+    fail 'dialout group is missing; review the distribution configuration'
+  fi
+  groups=$(id -Gn "$username") || fail 'cannot inspect account groups'
+  if [[ " $groups " != *' dialout '* ]]; then
+    if [[ "$CHECK" == true ]]; then mark_drift 'account is not a member of dialout'; return; fi
+    sudo usermod -aG dialout "$username" || fail 'could not add dialout membership'
+    groups=$(id -Gn "$username") || fail 'cannot verify account groups'
+    [[ " $groups " == *' dialout '* ]] || fail 'dialout membership could not be verified'
+  fi
+  ok 'account is a member of dialout'
+  groups=$(id -Gn)
+  if [[ " $groups " != *' dialout '* ]]; then
+    warn 'dialout membership is not active in this session; log out and back in'
   fi
 }
 

@@ -4,15 +4,17 @@ set -u
 failures=0
 warnings=0
 verbose=false
+embedded=false
 ok() { printf 'OK: %s\n' "$*"; }
 fail() { printf 'FAIL: %s\n' "$*" >&2; failures=$((failures + 1)); }
 warn() { printf 'Warning: %s\n' "$*" >&2; warnings=$((warnings + 1)); }
 
 usage() {
   cat <<'HELP'
-Usage: dotfiles-doctor [--verbose | -v]
+Usage: dotfiles-doctor [--verbose | -v] [--embedded]
 
 Check managed links and terminal tool health without changing configuration.
+Use --embedded for optional Linux embedded tool and serial-group checks.
 Show concise results by default; show diagnostic details on failure or with
 --verbose. Exit 0 when required checks pass, 1 on failure, 2 on invalid usage.
 HELP
@@ -21,6 +23,7 @@ HELP
 while [[ $# -gt 0 ]]; do
   case "$1" in
     -v|--verbose) verbose=true;;
+    --embedded) embedded=true;;
     -h|--help) usage; exit 0;;
     *) printf 'Unknown option: %s\n' "$1" >&2; usage >&2; exit 2;;
   esac
@@ -152,6 +155,41 @@ if docker_path=$(command -v docker); then
   fi
 else
   warn 'Docker CLI not found; optional container development tools are not installed.'
+fi
+
+# Explicit opt-in: lightweight and non-embedded workstations need not install
+# these tools. No SDK activation, hardware access, downloads or compilation.
+if [[ "$embedded" == true ]]; then
+  if [[ "$(uname -s)" == Linux ]]; then
+    for tool in elixir mix fwup rebar3 esptool pio tio mksquashfs lsusb; do
+      case "$tool" in esptool) flag=version;; mksquashfs) flag=-version;; *) flag=--version;; esac
+      if ! path=$(command -v "$tool"); then
+        warn "Embedded tool missing: $tool"
+      elif details=$("$tool" "$flag" 2>&1); then
+        ok_detail "Embedded tool $tool" "$path"
+      else
+        warn "Embedded tool $tool failed its version check"
+        show_details "$details" >&2
+      fi
+    done
+    if [[ " $(id -Gn) " == *' dialout '* ]]; then
+      ok 'Active dialout membership'
+    else
+      warn 'dialout membership is not active; review serial permissions and log in again if needed.'
+    fi
+    # Only report the current SDK environment; SDK versions are project choices.
+    if [[ -n "${IDF_PATH:-}" ]]; then
+      if [[ -f "$IDF_PATH/export.sh" ]]; then
+        ok_detail 'Active ESP-IDF SDK path' "$IDF_PATH"
+      else
+        warn 'IDF_PATH is set but the SDK export script is missing.'
+      fi
+    else
+      printf '%s\n' 'Info: ESP-IDF not active (normal outside ESP32 projects).'
+    fi
+  else
+    printf '%s\n' 'Info: embedded diagnostics currently cover Linux only.'
+  fi
 fi
 
 fish_config="${XDG_CONFIG_HOME:-$HOME/.config}/fish/config.fish"

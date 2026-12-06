@@ -50,6 +50,18 @@ and uv through Mise. If your installed Erlang lacks Observer because wxGTK
 was missing at build time, rebuild that installed OTP release after restoring
 the build packages. For the tested release, use `mise install --force erlang@28.5`.
 
+For Nerves and AtomVM/ESP32 development, opt into the embedded section after
+restoring `build` and `runtimes`:
+
+```bash
+./fedora-asahi-bootstrap.sh --only embedded
+./fedora-asahi-bootstrap.sh --check --only embedded
+```
+
+Log out and back in if dialout membership was added. See the
+[embedded development guide](embedded-development.md) for SDK installation,
+Mix tooling and project-specific smoke tests. The default restore is unchanged.
+
 Useful focused commands:
 
 ```bash
@@ -71,13 +83,16 @@ the dotfiles installer's conflict backups under `~/.dotfiles-backup/`.
   Fcitx5/Mozc, and CopyQ.
 - Mise owns Yazi, shfmt, resvg, and the optional language runtimes.
 - The `build` package manifest contains the native dependencies needed for
-  source-built Erlang and Nerves development.
+  source-built Erlang; the optional `embedded` manifest adds Nerves/AtomVM
+  native dependencies and USB serial tools.
 - The repository root holds shell, editor, and terminal configuration.
   Provisioning and the selected KDE settings live in `installers/`.
 
-The package manifests intentionally do not install Docker, ESP-IDF, OpenOCD,
-AtomVM, or Nerves tooling. Those workflows still need dedicated validation on
-this machine before they are added to a managed restore.
+The optional `embedded` section manages the native packages, Mise-managed
+fwup/rebar/esptool/PlatformIO and dialout membership. ESP-IDF (including its
+OpenOCD and cross-compilers), AtomVM source, Nerves system artifacts and
+PlatformIO toolchains remain versioned outside the bootstrap. Docker remains
+outside the package manifests.
 
 ## KDE Wayland setup
 
@@ -230,9 +245,13 @@ The [final review worklog](../../docs/worklog/20261129-fedora-asahi-final-review
 the read-only bootstrap, runtime, KDE and 1Password checks on that machine.
 Application of the complete restore on a fresh installation and logout/login
 acceptance remain pending. CopyQ history and shortcuts, Japanese input in
-Brave and Neovim, container and embedded workflows, suspend/resume, audio,
-microphone, camera, USB, external displays and battery behavior also have
-outstanding checks.
+Brave and Neovim, container workflows, suspend/resume, audio, microphone,
+camera, general USB, external displays and battery behavior also have
+outstanding checks. The
+[2026-12-06 embedded worklog](../../docs/worklog/20261206-fedora-asahi-embedded.md)
+records successful native Nerves, ESP-IDF, AtomVM and PlatformIO compilation,
+ESP32 bootloader communication, and the AtomVM zlib test exception. Physical
+firmware deployment and full custom Nerves system builds remain unverified.
 
 The machine reported one timed-out DrKonqi user service. This is recorded for
 investigation, not automatically disabled or reset by the installer.
