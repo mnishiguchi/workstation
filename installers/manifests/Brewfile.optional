@@ -2,6 +2,7 @@
 brew "chafa"
 brew "fastfetch"
 brew "ffmpeg"
+brew "imagemagick"
 brew "poppler"
 brew "resvg"
 brew "sevenzip"

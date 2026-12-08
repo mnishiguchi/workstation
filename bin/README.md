@@ -20,6 +20,7 @@ into `~/.local/bin`. For snippet data and launcher setup, see the
 | `hexpm` | Search for packages on Hex.pm | `python3`, `xdg-open`, `gio`, or macOS `open` |
 | `debian-kernel-prune` | Inspect and safely purge old Debian/LMDE kernels | `bash`, `dpkg-query`, `apt-get`, `sudo` (for apply) |
 | `mp4-to-gif` | Convert a video to an optimized animated GIF | `ffmpeg` |
+| `image-share` | Optimize a still image for blog posts and web sharing | `ImageMagick` |
 | `video-share` | Make a smaller MP4 and normalize audible audio for sharing | `ffmpeg`, `ffprobe` |
 | `mkarchive` | Create a tarball or ZIP archive | `tar`, `gzip`, or `zip` |
 | `mkgpg` | Create a GPG-encrypted compressed archive | `tar`, `gzip`, `gpg` |
@@ -29,6 +30,40 @@ into `~/.local/bin`. For snippet data and launcher setup, see the
 | `pbpaste` | Write the system clipboard to standard output | Native macOS or `wl-clipboard`, `xclip`, or `xsel` |
 | `port-who` | Show the process listening on a TCP or UDP port | `ss` (Linux), `lsof` (macOS) |
 | `retry` | Retry a command with a configurable delay | `bash` |
+
+## Image sharing
+
+```bash
+image-share photo.jpg
+image-share --max-size 1200x1200 --max-kib 250 photo.jpg
+image-share screenshot.png screenshot-blog.png
+image-share --max-kib 0 screenshot.png screenshot-blog.png
+image-share photo.jpg photo-blog.jpg
+```
+
+The default output is a separate `INPUT_STEM-share.webp`, up to 1600×1600
+pixels and 500 KiB. The command corrects EXIF orientation before stripping
+metadata (including EXIF, GPS, IPTC, XMP and ICC profiles), maintains aspect
+ratio, and never upscales. It starts at WebP/JPEG quality 82, reducing quality
+as far as 65 and then dimensions if necessary to fit the byte limit. It does
+not automatically reduce the long edge below 640 pixels. If the limit cannot
+be met, no output is published. `--max-kib 0` disables the byte limit.
+
+Use PNG for lossless screenshots and diagrams (at the resulting dimensions),
+or JPEG when the publishing platform does not support WebP. JPEG flattens
+transparency onto white; PNG and WebP preserve transparency. Animated and
+multi-page images are not supported. Metadata removal does not redact visible
+personal information; wide-gamut images may show color changes after profile
+removal. DPI is not a useful optimization target for browser display; pixel
+dimensions and compression determine the file size.
+
+The original is preserved; use `--force` to replace a separate output file.
+Without `--force`, publishing requires hard-link support on the destination
+filesystem (normal Linux and macOS local filesystems).
+The output may be larger than an already optimized original, especially when
+converting to PNG. ImageMagick is already in the LMDE and Fedora package
+manifests; on macOS install it with `brew install imagemagick` or the optional
+Brewfile. Input format support depends on the installed ImageMagick delegates.
 
 ## Video sharing
 

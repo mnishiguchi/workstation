@@ -39,4 +39,7 @@ assert_usage_error "unknown option: --bogus" \
 assert_usage_error "unknown argument: --bogus" \
   "$project_dir/bin/debian-kernel-prune" --bogus
 
+assert_usage_error "unknown option: --bogus" \
+  "$project_dir/bin/image-share" --bogus
+
 printf '%s\n' "bin_options_test: ok"

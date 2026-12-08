@@ -1,0 +1,170 @@
+#!/usr/bin/env bash
+# Prepare a still image for publishing on the web.
+set -euo pipefail
+
+script_name=${0##*/}
+
+usage() {
+  cat <<'HELP'
+Optimize a still image for blog posts and web sharing.
+
+Usage:
+  image-share [OPTIONS] INPUT_IMAGE [OUTPUT_IMAGE]
+
+Options:
+  --max-size WxH  Maximum dimensions (default: 1600x1600).
+  --max-kib N     Maximum file size in KiB (default: 500; 0 disables).
+  --quality N     Starting WebP/JPEG quality, 65-100 (default: 82).
+  --force, -f     Replace an existing output file (never the input).
+  --help, -h      Show this help.
+
+Default output: INPUT_STEM-share.webp in the input directory.
+Specify a .webp, .jpg, .jpeg or .png output to select the format.
+Corrects orientation, strips metadata, preserves aspect ratio and never
+upscales. WebP and PNG preserve transparency; JPEG uses a white background.
+To meet the size limit, reduce quality to 65 (WebP/JPEG), then reduce
+pixel dimensions. Never reduce the long edge below 640 pixels just to
+meet the byte limit. If the limit cannot be met, no output is published.
+PNG is lossless at the resulting dimensions and ignores --quality.
+Animated and multi-page images are rejected. The original is preserved.
+
+Dependencies: ImageMagick (magick, or convert and identify on version 6),
+with the required image format delegates.
+HELP
+}
+
+fail() {
+  printf '%s: %s\n' "$script_name" "$*" >&2
+  exit 1
+}
+
+usage_error() {
+  printf '%s: %s (see --help)\n' "$script_name" "$*" >&2
+  exit 2
+}
+
+force=false
+max_size=1600x1600
+max_kib=500
+quality=82
+while (( $# )); do
+  case $1 in
+    --max-size | --max-kib | --quality)
+      (( $# >= 2 )) || usage_error "$1 requires a value"
+      case $1 in
+        --max-size) max_size=$2 ;;
+        --max-kib) max_kib=$2 ;;
+        --quality) quality=$2 ;;
+      esac
+      shift 2 ;;
+    --force | -f) force=true; shift ;;
+    --help | -h) usage; exit 0 ;;
+    --) shift; break ;;
+    -*) usage_error "unknown option: $1" ;;
+    *) break ;;
+  esac
+done
+
+(( $# == 1 || $# == 2 )) || usage_error 'expected INPUT_IMAGE [OUTPUT_IMAGE]'
+[[ $max_size =~ ^([1-9][0-9]{0,3})x([1-9][0-9]{0,3})$ ]] ||
+  usage_error '--max-size must be WxH (e.g. 1600x1600)'
+max_width=${BASH_REMATCH[1]}
+max_height=${BASH_REMATCH[2]}
+(( max_width <= 8192 && max_height <= 8192 )) || usage_error '--max-size dimensions must not exceed 8192'
+[[ $max_kib =~ ^(0|[1-9][0-9]{0,6})$ ]] || usage_error '--max-kib must be a nonnegative integer (up to 1000000)'
+[[ $quality =~ ^(6[5-9]|[7-9][0-9]|100)$ ]] || usage_error '--quality must be between 65 and 100'
+# Keep arithmetic within signed 32-bit range even on older shells.
+(( max_kib <= 1000000 )) || usage_error '--max-kib must not exceed 1000000'
+limit=$((max_kib * 1024))
+
+if command -v magick >/dev/null 2>&1; then
+  convert_image=(magick)
+  identify_image=(magick identify)
+elif command -v convert >/dev/null 2>&1 && command -v identify >/dev/null 2>&1; then
+  convert_image=(convert)
+  identify_image=(identify)
+else
+  fail 'ImageMagick is required (magick, or convert and identify)'
+fi
+
+input=$1
+[[ -f $input ]] || fail "input file not found: $input"
+if (( $# == 2 )); then
+  output=$2
+else
+  input_dir=$(dirname -- "$input")
+  input_name=$(basename -- "$input")
+  stem=${input_name%.*}
+  output="$input_dir/${stem:-$input_name}-share.webp"
+fi
+case $output in
+  *.[wW][eE][bB][pP]) format=webp ;;
+  *.[jJ][pP][gG] | *.[jJ][pP][eE][gG]) format=jpeg ;;
+  *.[pP][nN][gG]) format=png ;;
+  *) usage_error 'output must have a .webp, .jpg, .jpeg or .png extension' ;;
+esac
+[[ ! -d $output ]] || fail "output is a directory: $output"
+[[ ! $input -ef $output ]] || fail 'input and output refer to the same file'
+[[ ! -L $output ]] || fail "output is a symbolic link: $output"
+[[ ! -e $output || $force == true ]] || fail "output already exists: $output (use --force to replace it)"
+case $output in /*) ;; *) output=./$output ;; esac
+output_dir=$(dirname -- "$output")
+[[ -d $output_dir && -w $output_dir ]] || fail "output directory is not writable: $output_dir"
+
+# Read via stdin so ImageMagick cannot interpret parts of the input filename
+# as frame selectors, format prefixes or filename patterns.
+frames=$("${identify_image[@]}" -ping -format '%w %h\n' - < "$input") || fail 'could not inspect input image'
+[[ $frames =~ ^[1-9][0-9]*\ [1-9][0-9]*$ ]] || fail 'expected a single still image (no animation or multiple pages)'
+read -r original_width original_height <<< "$frames"
+
+# Stage files on the destination filesystem; publish only after success.
+temporary_dir=$(mktemp -d "$output_dir/.image-share.XXXXXX") || fail 'could not create temporary directory'
+trap 'rm -rf -- "$temporary_dir"' EXIT
+normalized=$temporary_dir/source.miff
+candidate=$temporary_dir/image.$format
+
+"${convert_image[@]}" - < "$input" -auto-orient -colorspace sRGB \
+  -resize "${max_size}>" -depth 8 -strip miff:- > "$normalized" || fail 'could not prepare image'
+size=$("${identify_image[@]}" -format '%w %h' miff:- < "$normalized") || fail 'could not inspect prepared image'
+read -r width height <<< "$size"
+long_edge=$((width > height ? width : height))
+min_edge=$((long_edge < 640 ? long_edge : 640))
+
+# Always encode from the prepared source rather than a previous lossy output.
+while :; do
+  current_quality=$quality
+  while :; do
+    args=(-resize "${long_edge}x${long_edge}>" -strip)
+    case $format in
+      webp) args+=(-define webp:method=6 -quality "$current_quality") ;;
+      jpeg) args+=(-background white -alpha remove -alpha off -sampling-factor 4:4:4 -quality "$current_quality") ;;
+      png) args+=(-define png:exclude-chunks=date,time) ;;
+    esac
+    "${convert_image[@]}" miff:- "${args[@]}" "$format:-" < "$normalized" > "$candidate" || fail 'encoding failed; original is unchanged'
+    output_bytes=$(wc -c < "$candidate")
+    if (( limit == 0 || output_bytes <= limit )); then
+      break 2
+    fi
+    if [[ $format == png ]] || (( current_quality == 65 )); then
+      break
+    fi
+    current_quality=$((current_quality - 5))
+    if (( current_quality < 65 )); then current_quality=65; fi
+  done
+  (( long_edge > min_edge )) || fail 'cannot meet size limit; increase --max-kib or choose a smaller --max-size'
+  long_edge=$((long_edge * 85 / 100))
+  if (( long_edge < min_edge )); then long_edge=$min_edge; fi
+done
+
+size=$("${identify_image[@]}" -format '%wx%h' - < "$candidate") || fail 'could not inspect output image'
+input_bytes=$(wc -c < "$input")
+if [[ $force == true ]]; then
+  mv -f -- "$candidate" "$output" || fail 'could not publish output'
+else
+  # A hard link publishes without replacing an output created during encoding.
+  ln -- "$candidate" "$output" || fail 'could not publish output (destination may already exist)'
+fi
+printf 'Wrote: %s\n' "$output"
+printf 'Dimensions: %sx%s -> %s\n' "$original_width" "$original_height" "$size"
+awk -v before="$input_bytes" -v after="$output_bytes" \
+  'BEGIN {printf "Size: %.1f KiB -> %.1f KiB (%+.1f%%)\n", before/1024, after/1024, 100*(after-before)/before}'

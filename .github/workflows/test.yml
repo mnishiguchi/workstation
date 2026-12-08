@@ -28,6 +28,8 @@ jobs:
           sh -n bin/pbcopy
           sh -n bin/pbpaste
           bash -n bin/port-who
+          bash -n bin/image-share
+          bash -n tests/image_share_test.sh
       - name: Check installation and terminal launcher
         run: /bin/bash tests/platform_test.sh
       - name: Check doctor output and exit statuses
@@ -38,6 +40,15 @@ jobs:
           bash tests/macos_snippet_apps_test.sh
       - name: Verify in-place checkout migration
         run: /bin/bash tests/workstation_migration_test.sh
+      - name: Test image sharing
+        run: |
+          if [ "$(uname -s)" = Darwin ]; then
+            command -v magick >/dev/null || brew install imagemagick
+          else
+            sudo apt-get update
+            sudo apt-get install -y imagemagick
+          fi
+          bash tests/image_share_test.sh
       - name: Check Fish syntax
         run: |
           if [ "$(uname -s)" = Darwin ]; then
