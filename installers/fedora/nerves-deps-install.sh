@@ -76,7 +76,8 @@ check_packages() {
   local -a missing=()
   local package
   for package in "${PACKAGES[@]}"; do
-    if ! rpm -q --quiet "$package"; then
+    # Match DNF's capability resolution (e.g. wget provided by wget2-wget).
+    if ! rpm -q --quiet --whatprovides "$package"; then
       missing+=("$package")
     fi
   done
