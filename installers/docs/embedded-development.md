@@ -65,7 +65,50 @@ under `${XDG_DATA_HOME:-$HOME/.local/share}/nerves/artifacts` on the tested
 host). Do not provision a global cross-compiler or delete caches as part of
 workstation restore. A full custom Nerves system build is a separate task.
 
+## Custom Nerves systems
+
+Application builds use the normal embedded setup. For full custom systems,
+install additional host packages explicitly:
+
+```bash
+# LMDE / Debian
+./debian/nerves-deps-install.sh
+./debian/nerves-deps-install.sh --check
+# Fedora Asahi (candidate package mapping; live build not yet verified)
+./fedora/nerves-deps-install.sh
+./fedora/nerves-deps-install.sh --check
+```
+
+Both use distribution Python (`/usr/bin/python3`) for import checks, not
+Mise Python. For the optional upstream multi-system workspace only, run
+`./user/nerves-setup.sh` from the desired runtime environment; set
+`NERVES_PROJECTS_DIR` to choose the checkout parent. A standalone custom
+system project does not need that clone. See the
+[upstream build guide](https://nerves.hexdocs.pm/building-systems.html).
+Allow at least 128 GB free for full builds and check project OTP compatibility.
+
 ## ESP-IDF
+
+Install EIM explicitly on LMDE or Fedora Asahi (normal user):
+
+```bash
+./eim-install.sh
+./eim-install.sh --check
+eim list
+```
+
+The CLI installer uses a signed upstream package repository, verifies the
+published Espressif key fingerprint, and preserves an existing working EIM.
+It refuses conflicting repository files and never installs or selects an SDK.
+If a legacy repository or rotated signing key is detected, review it manually.
+The check verifies the CLI, not its package origin or SDK readiness.
+See the [official EIM guide](https://docs.espressif.com/projects/idf-im-ui/en/latest/).
+Choose the SDK version and targets required by each project with `eim wizard`;
+inspect the registered versions with `eim list` and use `eim shell <version>`
+when the project requires that SDK. Do not activate globally.
+
+The manual Git installation below remains valid for existing checkouts.
+There is no need to migrate a working SDK.
 
 Install a version required by the project using Espressif's official
 repository and installer. For the tested 5.5.5 release on Fish, when the
@@ -99,10 +142,9 @@ and Elixir 1.19 in the top-level `build/` directory in a fresh terminal
 without ESP-IDF active. This generates the Elixir boot library used by the
 ESP32 build. Follow the
 [release-specific build instructions](https://github.com/atomvm/AtomVM/blob/v0.7.0-beta.0/doc/src/build-instructions.md).
-For native tests, use AtomVM's own test runners, not CTest. `socat` is needed
-for serial distribution tests; install it separately if running those tests
-on a host without it. Native AtomVM on LMDE may need `libmbedtls-dev`; verify
-compatibility with the selected AtomVM version before installing.
+For native tests, use AtomVM's own test runners, not CTest. `socat` is included
+in the Linux embedded package lists for serial distribution tests. LMDE full
+includes `libmbedtls-dev`; check compatibility with the selected AtomVM release.
 
 PlatformIO manages its own SDK/toolchains. Use `pio run` in the project;
 no globally active ESP-IDF environment is required. The fresh ESP32-S3
@@ -116,8 +158,9 @@ From a fresh login terminal:
 dotfiles-doctor --embedded --verbose
 ```
 
-The doctor checks CLI versions and active group membership, not actual
-firmware builds, SDK installation or hardware communication. For the latter,
+The doctor reports CLI versions, registered EIM SDKs, Nerves Bootstrap,
+native build tools, host page size (when available) and active group membership.
+These are advisory, not proof of firmware builds or hardware readiness. For those,
 use the upstream sample builds and an explicitly selected spare test board.
 Use `lsusb`, `tio --list`, and `esptool --port /dev/ttyACM0 flash-id` (verify
 the port first; this opens/resets the device but does not write flash).

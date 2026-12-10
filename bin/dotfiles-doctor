@@ -161,7 +161,7 @@ fi
 # these tools. No SDK activation, hardware access, downloads or compilation.
 if [[ "$embedded" == true ]]; then
   if [[ "$(uname -s)" == Linux ]]; then
-    for tool in elixir mix fwup rebar3 esptool pio tio mksquashfs lsusb; do
+    for tool in elixir mix fwup rebar3 esptool pio tio mksquashfs lsusb eim cmake make gcc gperf; do
       case "$tool" in esptool) flag=version;; mksquashfs) flag=-version;; *) flag=--version;; esac
       if ! path=$(command -v "$tool"); then
         warn "Embedded tool missing: $tool"
@@ -176,6 +176,23 @@ if [[ "$embedded" == true ]]; then
       ok 'Active dialout membership'
     else
       warn 'dialout membership is not active; review serial permissions and log in again if needed.'
+    fi
+    if details=$(mix archive 2>&1) && [[ "$details" == *'nerves_bootstrap-'* ]]; then
+      ok 'Nerves Bootstrap archive available'
+    else
+      warn 'Nerves Bootstrap archive unavailable for the active Elixir runtime'
+    fi
+    if command -v eim >/dev/null 2>&1; then
+      if details=$(eim list 2>&1); then
+        printf '%s\n' 'Info: EIM SDK inventory:'
+        show_details "$details"
+      else
+        warn 'EIM SDK inventory unavailable'
+        show_details "$details" >&2
+      fi
+    fi
+    if command -v getconf >/dev/null 2>&1 && details=$(getconf PAGESIZE 2>/dev/null); then
+      printf 'Info: host page size: %s bytes\n' "$details"
     fi
     # Only report the current SDK environment; SDK versions are project choices.
     if [[ -n "${IDF_PATH:-}" ]]; then
