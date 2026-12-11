@@ -7,13 +7,16 @@ for platform in debian fedora; do
     # shellcheck source=/dev/null
     source "$root/$platform/nerves-deps-install.sh"
     # Called indirectly by check_packages in the dynamically sourced installer.
-    # shellcheck disable=SC2317
+    # shellcheck disable=SC2317,SC2329
     dpkg-query() {
       if [[ "${MISSING:-}" == "$3" ]]; then return 1; fi
       printf 'install ok installed'
     }
-    # shellcheck disable=SC2317
-    rpm() { [[ "${MISSING:-}" != "$3" ]]; }
+    # shellcheck disable=SC2317,SC2329
+    rpm() {
+      [[ "$1" == -q && "$2" == --quiet && "$3" == --whatprovides ]] || return 2
+      [[ "${MISSING:-}" != "$4" ]]
+    }
     check_packages
     # Missing-package check must fail, without attempting any install.
     if (MISSING=python3-pip check_packages); then exit 1; fi

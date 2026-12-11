@@ -2,7 +2,7 @@
 # Offline tests; never invoke real sudo, package managers or network.
 # Real functions are sourced at runtime, then deliberately replaced by mocks.
 # ShellCheck cannot see the sourced definitions or their indirect mock calls.
-# shellcheck disable=SC2218,SC2317
+# shellcheck disable=SC2218,SC2317,SC2329
 set -Eeuo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 # shellcheck source=/dev/null
