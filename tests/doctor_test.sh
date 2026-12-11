@@ -29,6 +29,10 @@ if [ "$name" = docker ]; then
     'compose version') [ "${NO_COMPOSE:-}" != yes ] || exit 42; echo 'Compose mock version';;
     *) echo 'unexpected Docker daemon operation' >&2; exit 99;;
   esac
+elif [ "$name" = mix ] && [ "$1" = archive ]; then
+  echo '* nerves_bootstrap-1.15.0'
+elif [ "$name" = eim ] && [ "$1" = list ]; then
+  echo 'v5.5.5 [Finished]'
 elif [ "$name" = tmux ] && [ "$1" = show-options ]; then
   if [ "${NO_TMUX:-}" = yes ]; then exit 1; fi
   echo /usr/bin/fish
@@ -136,7 +140,7 @@ output=$(BROKEN_TOOL=docker "$doctor" 2>&1)
 [[ "$output" == *'Required failures: 0; advisory warnings: 1'* ]]
 
 # Optional embedded diagnostics do not affect the default doctor or require a device.
-for tool in elixir mix fwup rebar3 esptool pio tio mksquashfs lsusb; do
+for tool in elixir mix fwup rebar3 esptool pio tio mksquashfs lsusb eim cmake make gcc gperf; do
   ln -s tool "$scratch/mock/$tool"
 done
 rm "$scratch/mock/id"
@@ -151,6 +155,7 @@ SH
 chmod +x "$scratch/mock/id"
 output=$("$doctor" --embedded 2>&1)
 [[ "$output" == *'OK: Embedded tool fwup'* && "$output" == *'OK: Active dialout membership'* ]]
+[[ "$output" == *'Nerves Bootstrap archive available'* && "$output" == *'v5.5.5 [Finished]'* ]]
 [[ "$output" == *'ESP-IDF not active'* && "$output" == *'Required failures: 0; advisory warnings: 0'* ]]
 output=$(IDF_PATH="$scratch/missing-sdk" "$doctor" --embedded 2>&1)
 [[ "$output" == *'Warning: IDF_PATH is set but the SDK export script is missing.'* ]]

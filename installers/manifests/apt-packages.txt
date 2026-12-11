@@ -93,6 +93,14 @@ zlib1g-dev
 # Embedded, networking, editing, and virtualization workflow
 adb
 avahi-utils
+bison
+flex
+file
+libcrypt-dev
+libgnutls28-dev
+libmbedtls-dev
+libnl-genl-3-dev
+socat
 fd-find
 libvirt-daemon-system
 network-manager-l2tp

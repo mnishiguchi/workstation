@@ -11,6 +11,7 @@ ninja-build
 patch
 ccache
 mbedtls-devel
+socat
 libusb1-devel
 # Nerves firmware tooling and USB serial access
 squashfs-tools

@@ -83,6 +83,8 @@ jobs:
           bash test/lm-bootstrap-profile.sh
           bash test/xkb-caps.sh
           bash test/1password-repo.sh
+          bash test/eim-install.sh
+          bash test/nerves-deps.sh
 
   macos-bootstrap:
     strategy:

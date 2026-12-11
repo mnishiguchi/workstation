@@ -14,7 +14,7 @@ readonly -a PACKAGES=(
   gawk
   git
   jq
-  libncurses5-dev
+  libncurses-dev
   libssl-dev
   mercurial
   pkg-config
@@ -24,6 +24,7 @@ readonly -a PACKAGES=(
   python3-ijson
   python3-nose2
   python3-pexpect
+  python3-pip
   python3-requests
   rsync
   squashfs-tools
@@ -45,6 +46,7 @@ require_command() {
 }
 
 validate_host() {
+  [[ "$(uname -s)" == Linux ]] || fail "Linux is required"
   case "$(uname -m)" in
   x86_64 | aarch64 | arm64) ;;
   *) fail "Nerves systems builds require an x86_64 or aarch64 Linux host" ;;
@@ -52,20 +54,44 @@ validate_host() {
 }
 
 verify_python_dependencies() {
-  python3 - <<'PY'
+  /usr/bin/python3 - <<'PY'
 import importlib
 
-for module in ("aiohttp", "flake8", "ijson", "nose2", "pexpect", "requests"):
+for module in ("aiohttp", "flake8", "ijson", "nose2", "pexpect", "pip", "requests"):
     importlib.import_module(module)
 PY
 }
 
+check_packages() {
+  local -a missing=()
+  local package
+  for package in "${PACKAGES[@]}"; do
+    if [[ "$(dpkg-query -W -f='${Status}' "$package" 2>/dev/null)" != 'install ok installed' ]]; then
+      missing+=("$package")
+    fi
+  done
+  if ((${#missing[@]})); then fail "missing packages: ${missing[*]}"; fi
+}
+
 main() {
-  [[ $# -eq 0 ]] || fail "this script does not accept arguments"
+  local check=false
+  case "$#:${1:-}" in
+    0:) ;;
+    1:--check) check=true ;;
+    1:-h | 1:--help) printf '%s\n' 'Usage: nerves-deps-install.sh [--check]'; return ;;
+    *) fail "usage: nerves-deps-install.sh [--check]" ;;
+  esac
   [[ $EUID -ne 0 ]] || fail "run as your normal user, not with sudo"
+  validate_host
+  if [[ "$check" == true ]]; then
+    require_command dpkg-query
+    check_packages
+    verify_python_dependencies || fail 'system Python imports failed'
+    ok 'Nerves system dependencies are ready'
+    return
+  fi
   require_command sudo
   require_command apt-get
-  validate_host
 
   say "Installing Nerves system dependencies"
   sudo apt-get update
@@ -77,4 +103,4 @@ main() {
   ok "Python dependencies verified"
 }
 
-main "$@"
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then main "$@"; fi
