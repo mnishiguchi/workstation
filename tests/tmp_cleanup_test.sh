@@ -53,7 +53,8 @@ case "$1" in
        $5 == /etc/systemd/system/systemd-tmpfiles-clean.timer.d/90-workstation-tmp-cleanup.conf ]]
     sh -c "$3" sh "$MOCK_OVERRIDE"
     ;;
-  systemctl|systemd-tmpfiles|du) exec "$@" ;;
+  systemd-tmpfiles) MOCK_PRIVILEGED=1 exec "$@" ;;
+  systemctl|du) exec "$@" ;;
   bash)
     [[ $# == 6 && $2 == -s && $3 == -- &&
        $5 == /etc/tmpfiles.d/tmp.conf && $6 == /usr/lib/tmpfiles.d/tmp.conf ]]
@@ -74,6 +75,12 @@ set -euo pipefail
 printf '%s\n' "tmpfiles $*" >> "$MOCK_LOG"
 case "$*" in
   '--cat-config --no-pager')
+    if [[ ${MOCK_PROTECTED:-0} == 1 && ${MOCK_PRIVILEGED:-0} != 1 ]]; then
+      printf '# /etc/tmpfiles.d/partial.conf\nD /tmp 1777 root root 99d\n'
+      printf 'Failed to open audit.conf: Permission denied\n' >&2
+      exit 1
+    fi
+    [[ ${MOCK_READ_FAIL:-0} != 1 ]] || exit 1
     if [[ -e $MOCK_POLICY ]]; then source=$MOCK_POLICY; else source=$MOCK_VENDOR; fi
     printf '# %s\n' "$source"
     cat "$source"
@@ -131,6 +138,24 @@ assert_fails 'not available' env MOCK_LOAD_STATE=not-found "$cleanup"
 assert_contains "$("$cleanup")" 'Effective schedule'
 ! grep -q '^sudo ' "$MOCK_LOG" || fail 'inspection invoked sudo'
 [[ ! -e $MOCK_OVERRIDE ]] || fail 'inspection wrote an override'
+
+# A protected configuration file must trigger a read-only sudo retry.
+: > "$MOCK_LOG"
+output=$(MOCK_PROTECTED=1 "$cleanup" age 2>&1)
+assert_contains "$output" 'Retrying tmpfiles configuration inspection with sudo.'
+assert_contains "$output" 'age-based cleanup is disabled'
+[[ $output != *99d* ]] || fail 'partial unprivileged output was used'
+grep -Fxq 'sudo systemd-tmpfiles --cat-config --no-pager' "$MOCK_LOG" ||
+  fail 'protected inspection did not retry with sudo'
+output=$(MOCK_PROTECTED=1 "$cleanup" 2>&1)
+assert_contains "$output" 'Effective schedule'
+assert_contains "$output" 'age-based cleanup is disabled'
+assert_contains "$output" 'Temporary filesystem'
+assert_fails 'could not read tmpfiles configuration' env MOCK_PROTECTED=1 MOCK_READ_FAIL=1 "$cleanup" age
+cmp "$tmp/original-local" "$MOCK_POLICY" || fail 'inspection changed policy'
+[[ ! -e $MOCK_OVERRIDE ]] || fail 'inspection wrote an override'
+! grep -Eq '^(start|restart|edit|daemon-reload|sudo (rm|bash|systemctl)) ' "$MOCK_LOG" ||
+  fail 'inspection invoked a modifying operation'
 
 printf 'unrelated setting\n' > "$tmp/config/other.conf"
 for schedule in hourly daily weekly hourly; do

@@ -45,3 +45,17 @@ cover local and vendor rules, repeated changes, reset, disabled retention,
 independent edits, conflicts, symlinks and dry-run delegation. The revised
 retention operation, full CI and Fedora Asahi remain to be verified on the
 actual machines.
+
+## Fedora Asahi configuration inspection (2026-12-14)
+
+On Fedora Asahi with systemd 262 (262.1-1.fc45), installation, timer
+inspection and usage reporting succeeded. Unprivileged configuration
+inspection failed because `/usr/lib/tmpfiles.d/audit.conf` was not readable.
+The same native command under sudo succeeded and showed
+`q /tmp 1777 root root 10d`. No changes to audit configuration are needed.
+
+Retry the native read with sudo only when the unprivileged read fails;
+discard any partial output from the failed read. The mocked regression
+covers the normal unprivileged path, privileged retry, and failure of both
+reads. Live verification of the revised command and Fedora timer and
+retention changes remain pending.

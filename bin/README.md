@@ -108,7 +108,9 @@ tmp-cleanup age reset
 tmp-cleanup reset
 ```
 
-The default command is read-only. Schedule changes use the existing
+The default command is read-only. Status and age inspection normally run
+without sudo, but retry with sudo if system tmpfiles configuration files
+are not readable. Schedule changes use the existing
 `systemd-tmpfiles-clean.timer`, via a named drop-in managed by this command.
 They require sudo and systemd 256 or later. Reset removes only that drop-in;
 other local settings remain in effect. A hand-edited drop-in is not replaced
