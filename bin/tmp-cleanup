@@ -1,0 +1,291 @@
+#!/usr/bin/env bash
+# Manage native systemd temporary-file cleanup settings.
+set -euo pipefail
+
+script_name=${0##*/}
+timer=systemd-tmpfiles-clean.timer
+service=systemd-tmpfiles-clean.service
+drop_in=90-workstation-tmp-cleanup.conf
+override="/etc/systemd/system/$timer.d/$drop_in"
+policy=/etc/tmpfiles.d/tmp.conf
+vendor_policy=/usr/lib/tmpfiles.d/tmp.conf
+
+usage() {
+  cat <<'HELP'
+Manage systemd temporary-file cleanup (Linux).
+
+Usage:
+  tmp-cleanup [status|hourly|daily|weekly|now|reset|preview|usage]
+  tmp-cleanup age [6h|1d|7d|off|reset]
+
+Commands:
+  status    Show configured timers and /tmp usage (default).
+  hourly    Schedule cleanup hourly.
+  daily     Schedule cleanup daily.
+  weekly    Schedule cleanup weekly.
+  now       Run the standard cleanup service immediately.
+  reset     Remove only the timer drop-in managed by this command.
+  age       Show the configured /tmp retention rule.
+  age TIME  Set retention (positive whole hours, days or weeks; or off).
+  age reset Restore the original retention configuration.
+  preview   Preview eligible /tmp cleanup without deleting files.
+  usage     Show the largest entries in /tmp on the same filesystem.
+  -h, --help  Show this help.
+
+Schedule changes and preview require systemd 256 or later. Changes,
+preview and usage require sudo. Cleanup uses system tmpfiles rules;
+now covers all configured paths, while preview is limited to /tmp.
+Changing retention does not itself run cleanup.
+HELP
+}
+
+fail() {
+  printf '%s: %s\n' "$script_name" "$*" >&2
+  exit 1
+}
+
+usage_error() {
+  printf '%s: %s (see --help)\n' "$script_name" "$*" >&2
+  exit 2
+}
+
+action=${1:-status}
+case "$action" in
+  age)
+    (( $# <= 2 )) || usage_error 'age accepts at most one value'
+    age=${2:-}
+    if [[ $# == 2 && $age != reset && $age != off && ! $age =~ ^[1-9][0-9]{0,2}[hdw]$ ]]; then
+      usage_error 'age must be a positive whole number (1-999) of h, d or w, off, or reset'
+    fi
+    ;;
+  *)
+    (( $# <= 1 )) || usage_error 'expected at most one command'
+    case "$action" in
+      -h|--help) usage; exit 0 ;;
+      status|hourly|daily|weekly|now|reset|preview|usage) ;;
+      *) usage_error "unknown argument: $action" ;;
+    esac
+    ;;
+esac
+
+[[ $(uname -s) == Linux ]] || fail 'requires Linux with systemd'
+command -v systemctl >/dev/null 2>&1 || fail 'systemctl is required'
+[[ $(systemctl show --property=LoadState --value "$timer") == loaded ]] ||
+  fail "$timer is not available"
+
+# Inspect the configuration as seen by systemd, including filename precedence.
+show_age() {
+  local config
+  config=$(systemd-tmpfiles --cat-config --no-pager) || fail 'could not read tmpfiles configuration'
+  printf '%s\n' "$config" | awk '
+    /^# \/.*\.conf$/ { source = substr($0, 3) }
+    /^[[:space:]]*#/ { next }
+    $2 == "/tmp" || $2 == "\"/tmp\"" {
+      if ($1 !~ /^[dDqQve][!+~^$=-]*$/) next
+      print source ": " $0
+      if (NF < 6 || $6 == "-") print "Warning: age-based cleanup is disabled by this rule."
+      else print "Retention: " $6
+      count++
+    }
+    END {
+      if (!count) print "No explicit /tmp retention rule found."
+      if (count > 1) print "Warning: multiple /tmp rules; inspect configuration before changing retention."
+    }'
+}
+
+show_status() {
+  systemctl cat --no-pager "$timer"
+  printf '\nEffective schedule:\n'
+  systemctl show --property=TimersCalendar --property=TimersMonotonic "$timer"
+  systemctl list-timers --all --no-pager "$timer"
+  printf '\n/tmp retention policy:\n'
+  show_age
+  printf '\nTemporary filesystem:\n'
+  df -h /tmp
+}
+
+render_override() {
+  printf '# Managed by workstation tmp-cleanup\n[Timer]\nOnCalendar=\nOnCalendar=%s\n' "$1"
+}
+
+# Never overwrite or remove an unrelated or hand-edited drop-in.
+check_override() {
+  existing=$(sudo sh -c '
+    if [ -L "$1" ]; then
+      exit 1
+    elif [ -e "$1" ]; then
+      [ -f "$1" ] || exit 1
+      printf "present\n"
+      cat -- "$1"
+    else
+      printf "absent\n"
+    fi
+  ' sh "$override") || fail "could not inspect $override"
+  [[ $existing == absent ]] && return 0
+  local schedule
+  for schedule in hourly daily weekly; do
+    if [[ $existing == "present"$'\n'"$(render_override "$schedule")" ]]; then
+      return 0
+    fi
+  done
+  fail "refusing to replace or remove unmanaged drop-in: $override"
+}
+
+# Retention changes are limited to an unambiguous, simple d/D/q/Q/v/e
+# rule in tmp.conf. Use the native same-name override rather than add a
+# duplicate path rule. Save original and last-applied files in a private
+# state directory, so reset never discards independent administrator edits.
+change_age() {
+  sudo bash -s -- "$1" "$policy" "$vendor_policy" <<'ROOT'
+set -euo pipefail
+age=$1
+policy=$2
+vendor=$3
+state="${policy%/*}/.workstation-tmp-cleanup"
+fail() { printf 'tmp-cleanup: %s\n' "$*" >&2; exit 1; }
+
+# Validate before touching anything. The caller also validates input.
+[[ $age == reset || $age == off || $age =~ ^[1-9][0-9]{0,2}[hdw]$ ]] || fail 'invalid age'
+[[ ! -L $policy && ! -L $state ]] || fail 'refusing symlink configuration or state'
+[[ ! -e $policy || -f $policy ]] || fail 'tmp.conf is not a regular file'
+
+if [[ -e $state ]]; then
+  [[ -d $state && -f $state/original && -f $state/applied && -f $state/origin &&
+     ! -L $state/original && ! -L $state/applied && ! -L $state/origin ]] || fail 'invalid retention backup state'
+  origin=$(cat "$state/origin")
+  [[ $origin == local || $origin == vendor ]] || fail 'invalid retention backup origin'
+  [[ -f $policy ]] && cmp -s "$policy" "$state/applied" ||
+    fail "tmp.conf changed outside tmp-cleanup; inspect $state before proceeding"
+elif [[ $age == reset ]]; then
+  printf 'No managed retention override.\n'
+  exit 0
+elif [[ -f $policy ]]; then
+  origin=local
+else
+  origin=vendor
+fi
+
+# Use a temporary file beside tmp.conf to preserve permissions and publish
+# the new content atomically. Reset restores the exact original local file.
+tmp=''
+backup=''
+trap '[[ -z $tmp ]] || rm -f -- "$tmp"; [[ -z $backup ]] || rm -rf -- "$backup"' EXIT
+if [[ $age == reset ]]; then
+  if [[ $origin == local ]]; then
+    tmp=$(mktemp "${policy%/*}/.tmp-cleanup.XXXXXX")
+    cp -p -- "$state/original" "$tmp"
+    mv -f -- "$tmp" "$policy"
+    tmp=''
+  else
+    rm -- "$policy"
+  fi
+  rm -rf -- "$state"
+  printf 'Restored original retention configuration.\n'
+  exit 0
+fi
+
+if [[ -f $policy ]]; then
+  source=$policy
+else
+  source=$vendor
+fi
+[[ -f $source && ! -L $source ]] || fail 'no supported regular tmp.conf; inspect tmpfiles rules manually'
+config=$(systemd-tmpfiles --cat-config --no-pager)
+# Require exactly one directory cleanup rule for /tmp, from the chosen file.
+# Refuse quoting/modifiers/complex rules rather than guessing at their syntax.
+expected=$source
+printf '%s\n' "$config" | awk -v expected="$expected" '
+  /^# \/.*\.conf$/ { source = substr($0, 3) }
+  /^[[:space:]]*#/ { next }
+  $2 == "/tmp" || $2 == "\"/tmp\"" {
+    count++
+    if (source == expected && $1 ~ /^[dDqQve]$/ && $2 == "/tmp" && (NF == 6 || (NF == 7 && $7 == "-"))) valid++
+  }
+  END { exit !(count == 1 && valid == 1) }
+' || fail 'unsupported or conflicting /tmp rule; edit the effective tmpfiles configuration manually'
+
+[[ $age != off ]] || age=-
+tmp=$(mktemp "${policy%/*}/.tmp-cleanup.XXXXXX")
+cp -p -- "$source" "$tmp"
+# Preserve spacing, other fields, comments and every unrelated rule.
+awk -v age="$age" '
+  $1 ~ /^[dDqQve]$/ && $2 == "/tmp" && (NF == 6 || (NF == 7 && $7 == "-")) {
+    tail = $0
+    prefix = ""
+    for (i = 1; i <= 5; i++) {
+      match(tail, /^[[:space:]]*[^[:space:]]+/)
+      prefix = prefix substr(tail, 1, RLENGTH)
+      tail = substr(tail, RLENGTH + 1)
+    }
+    match(tail, /^[[:space:]]+/)
+    prefix = prefix substr(tail, 1, RLENGTH)
+    tail = substr(tail, RLENGTH + 1)
+    sub(/^[^[:space:]]+/, age, tail)
+    print prefix tail
+    count++
+    next
+  }
+  { print }
+  END { if (count != 1) exit 1 }
+' "$source" > "$tmp" || fail 'could not update the /tmp age field'
+
+if [[ ! -e $state ]]; then
+  backup=$(mktemp -d "${policy%/*}/.tmp-cleanup-state.XXXXXX")
+  cp -p -- "$source" "$backup/original"
+  cp -p -- "$tmp" "$backup/applied"
+  printf '%s\n' "$origin" > "$backup/origin"
+  mv -- "$backup" "$state"
+  backup=''
+fi
+mv -f -- "$tmp" "$policy"
+tmp=''
+cp -p -- "$policy" "$state/applied"
+printf 'Updated /tmp retention; no cleanup was run.\n'
+ROOT
+  show_age
+}
+
+if [[ $action == status ]]; then
+  show_status
+  exit 0
+fi
+
+if [[ $action == age && -z $age ]]; then
+  show_age
+  exit 0
+fi
+
+command -v sudo >/dev/null 2>&1 || fail 'sudo is required to change system settings'
+
+case "$action" in
+  age)
+    change_age "$age"
+    ;;
+  preview)
+    sudo systemd-tmpfiles --clean --dry-run --prefix=/tmp
+    ;;
+  usage)
+    sudo du -ahx --max-depth=1 /tmp | sort -hr | sed -n '1,20p'
+    ;;
+  now)
+    sudo systemctl start "$service"
+    df -h /tmp
+    ;;
+  hourly|daily|weekly)
+    check_override
+    # systemctl writes the named drop-in and reloads the manager.
+    render_override "$action" |
+      sudo systemctl edit --drop-in="$drop_in" --stdin "$timer"
+    sudo systemctl restart "$timer"
+    show_status
+    ;;
+  reset)
+    check_override
+    if [[ $existing != absent ]]; then
+      sudo rm -- "$override"
+      sudo systemctl daemon-reload
+      sudo systemctl restart "$timer"
+    fi
+    show_status
+    ;;
+esac

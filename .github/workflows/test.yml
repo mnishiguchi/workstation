@@ -30,8 +30,12 @@ jobs:
           bash -n bin/port-who
           bash -n bin/image-share
           bash -n tests/image_share_test.sh
+          bash -n bin/tmp-cleanup
+          bash -n tests/tmp_cleanup_test.sh
       - name: Check installation and terminal launcher
         run: /bin/bash tests/platform_test.sh
+      - name: Test systemd cleanup schedule without changing system settings
+        run: bash tests/tmp_cleanup_test.sh
       - name: Check doctor output and exit statuses
         run: /bin/bash tests/doctor_test.sh
       - name: Check shared snippets and Spotlight app generation

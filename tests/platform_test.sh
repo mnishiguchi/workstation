@@ -15,8 +15,8 @@ status=0
 "$project_dir/install.sh" --only bin --verify >/dev/null || status=$?
 [[ "$status" == 3 && ! -e "$XDG_CONFIG_HOME" ]]
 case "$(uname -s)" in
-  Linux) [[ "$native_preview" == *'/.local/bin/debian-kernel-prune'* ]] ;;
-  Darwin) [[ "$native_preview" != *'/.local/bin/debian-kernel-prune'* ]] ;;
+  Linux) [[ "$native_preview" == *'/.local/bin/debian-kernel-prune'* && "$native_preview" == *'/.local/bin/tmp-cleanup'* ]] ;;
+  Darwin) [[ "$native_preview" != *'/.local/bin/debian-kernel-prune'* && "$native_preview" != *'/.local/bin/tmp-cleanup'* ]] ;;
 esac
 export PATH="$scratch/mock:$PATH"
 cat > "$scratch/mock/uname" <<'SH'
@@ -27,6 +27,7 @@ chmod +x "$scratch/mock/uname"
 export TEST_PLATFORM=Linux
 "$project_dir/install.sh" --only shell,bin,other >/dev/null
 [[ -L "$HOME/.local/bin/debian-kernel-prune" ]]
+[[ -L "$HOME/.local/bin/tmp-cleanup" ]]
 [[ -L "$HOME/.local/bin/dotfiles-terminal" ]]
 [[ -L "$XDG_CONFIG_HOME/alacritty/alacritty.toml" ]]
 [[ -L "$XDG_CONFIG_HOME/alacritty/base.toml" ]]
@@ -63,6 +64,7 @@ ln -s "$project_dir/bin/dotfiles-snippets-sync" "$HOME/.local/bin/dotfiles-snipp
 [[ -L "$HOME/.local/bin/dotfiles-menu" && -L "$HOME/.local/bin/dotfiles-launcher" ]]
 "$project_dir/install.sh" --only bin,rofi --force >/dev/null
 [[ ! -e "$HOME/.local/bin/debian-kernel-prune" && ! -L "$HOME/.local/bin/debian-kernel-prune" ]]
+[[ ! -e "$HOME/.local/bin/tmp-cleanup" && ! -L "$HOME/.local/bin/tmp-cleanup" ]]
 [[ -L "$HOME/.local/bin/pbcopy" ]]
 [[ -L "$HOME/.local/bin/pbpaste" ]]
 [[ -L "$HOME/.local/bin/dotfiles-macos-snippets-sync" ]]

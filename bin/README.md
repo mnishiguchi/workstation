@@ -30,6 +30,7 @@ into `~/.local/bin`. For snippet data and launcher setup, see the
 | `pbpaste` | Write the system clipboard to standard output | Native macOS or `wl-clipboard`, `xclip`, or `xsel` |
 | `port-who` | Show the process listening on a TCP or UDP port | `ss` (Linux), `lsof` (macOS) |
 | `retry` | Retry a command with a configurable delay | `bash` |
+| `tmp-cleanup` | Inspect or change native temporary-file cleanup settings (Linux only) | `systemd` 256+, `sudo` (for changes and privileged inspection) |
 
 ## Image sharing
 
@@ -89,3 +90,61 @@ running `--apply`, check that you have a bootable fallback.
 Applying requires a terminal, an explicit `PURGE` response and APT confirmation.
 The command verifies that APT will purge only the candidate kernels and their
 associated headers.
+
+## Temporary-file cleanup (Linux)
+
+```bash
+tmp-cleanup
+tmp-cleanup hourly
+tmp-cleanup daily
+tmp-cleanup weekly
+tmp-cleanup age
+tmp-cleanup age 1d
+tmp-cleanup age 6h
+tmp-cleanup preview
+tmp-cleanup usage
+tmp-cleanup now
+tmp-cleanup age reset
+tmp-cleanup reset
+```
+
+The default command is read-only. Schedule changes use the existing
+`systemd-tmpfiles-clean.timer`, via a named drop-in managed by this command.
+They require sudo and systemd 256 or later. Reset removes only that drop-in;
+other local settings remain in effect. A hand-edited drop-in is not replaced
+or removed. Check the displayed effective schedule if other overrides exist.
+
+The installer only links the utility; it does not change system settings.
+Schedule and retention are independent. `age` shows the configured `/tmp`
+rule, including a warning if its age is `-` (age-based cleanup disabled).
+`age 1d` enables one-day retention; `age 6h` enables six-hour retention.
+Use positive whole hours, days or weeks (1–999); `age off` disables age-based
+cleanup for that rule. Changing age does not immediately run cleanup.
+
+Retention changes support one simple directory rule for `/tmp` in the
+active `tmp.conf` under `/etc/tmpfiles.d` or `/usr/lib/tmpfiles.d`. The
+command changes only the age field and preserves other rules and comments.
+When using a vendor file, it creates a same-name local override, which
+shadows later vendor updates until reset. It rejects ambiguous or unsupported
+rules rather than adding duplicate entries. Original and last-applied files
+are saved in `/etc/tmpfiles.d/.workstation-tmp-cleanup/`. `age reset` restores
+the original local file or removes the generated local override. If the
+managed file was edited independently, the command refuses to overwrite or
+reset it; reconcile the configuration and backup manually. `reset` without
+`age` still resets only the timer.
+
+`preview` uses `systemd-tmpfiles --clean --dry-run --prefix=/tmp` to preview
+eligible deletions. `usage` lists the largest entries in `/tmp` on its own
+filesystem. `now` starts the standard cleanup service for **all** configured
+paths, not only `/tmp`. Review the preview before enabling a shorter age;
+programs may rely on old temporary files. Files that are too recent or
+excluded by systemd rules can remain after cleanup.
+
+On systems with a RAM-backed `/tmp`, use disk-backed storage for large
+development artifacts rather than relying on more frequent cleanup.
+
+```bash
+mkdir -p "$HOME/.cache/tmp"
+chmod 700 "$HOME/.cache/tmp"
+mktemp -d -p "$HOME/.cache/tmp"
+```

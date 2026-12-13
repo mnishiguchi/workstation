@@ -323,6 +323,11 @@ section_bin() {
       say_warn "old Linux-only kernel helper installed; use --force to back it up"
     fi
   fi
+  if [[ "$(uname -s)" == Linux ]]; then
+    link_path "$script_dir/bin/tmp-cleanup" "$HOME/.local/bin/tmp-cleanup"
+  else
+    retire_managed_link "$script_dir/bin/tmp-cleanup" "$HOME/.local/bin/tmp-cleanup"
+  fi
   link_path "$script_dir/bin/bashpaste" "$HOME/.local/bin/bashpaste"
   link_path "$script_dir/bin/extract" "$HOME/.local/bin/extract"
   link_path "$script_dir/bin/git-backup" "$HOME/.local/bin/git-backup"

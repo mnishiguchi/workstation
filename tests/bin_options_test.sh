@@ -42,4 +42,7 @@ assert_usage_error "unknown argument: --bogus" \
 assert_usage_error "unknown option: --bogus" \
   "$project_dir/bin/image-share" --bogus
 
+assert_usage_error "unknown argument: --bogus" \
+  "$project_dir/bin/tmp-cleanup" --bogus
+
 printf '%s\n' "bin_options_test: ok"
