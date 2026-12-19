@@ -15,7 +15,7 @@ readonly DOTFILES_DIR="${DOTFILES_DIR:-$(dirname -- "$SCRIPT_DIR")}"
 # shellcheck source=dotfiles.sh
 source "$SCRIPT_DIR/dotfiles.sh"
 
-readonly -a ALL_SECTIONS=(directories apt dotfiles extras mise flatpak desktop docker shell)
+readonly -a ALL_SECTIONS=(directories apt dotfiles blesh extras mise flatpak desktop docker shell)
 readonly -a CORE_MISE_TOOLS=(neovim@latest yazi@latest just@latest)
 readonly -a MISE_PREREQUISITE_TOOLS=(
   "erlang@28"
@@ -93,11 +93,11 @@ Options:
   --check                 Report restore drift without changing the machine.
                           Exits 1 when managed state is missing.
   --only <sections>       Run comma-separated sections only.
-                          Available: directories,apt,dotfiles,extras,mise,
+                          Available: directories,apt,dotfiles,blesh,extras,mise,
                           flatpak,desktop,docker,shell
   --upgrade               Upgrade installed APT packages before restoring.
   --skip-upgrade          Do not upgrade installed APT packages (default).
-  --skip-shell-change     Do not set Fish as the login shell.
+  --skip-shell-change     Do not set Bash as the login shell.
   -h, --help              Show this help.
 
 Examples:
@@ -105,7 +105,7 @@ Examples:
   ./lm-bootstrap.sh
   ./lm-bootstrap.sh --profile lightweight --check
   ./lm-bootstrap.sh --profile lightweight
-  ./lm-bootstrap.sh --only dotfiles,mise
+  ./lm-bootstrap.sh --only dotfiles,blesh,mise
   ./lm-bootstrap.sh --upgrade
 
 Dotfiles come from this checkout by default. DOTFILES_DIR selects an existing checkout.
@@ -330,6 +330,17 @@ section_apt() {
   say "Installing managed APT packages"
   sudo_apt_get install "${APT_FLAGS[@]}" "${packages[@]}"
   ok "managed APT packages restored"
+}
+
+section_blesh() {
+  say 'Bash line editor (ble.sh)'
+  if [[ "$CHECK" == true ]]; then
+    if ! bash "$SCRIPT_DIR/user/blesh-install.sh" --check; then
+      mark_drift 'ble.sh revision differs; run --only blesh'
+    fi
+  else
+    bash "$SCRIPT_DIR/user/blesh-install.sh" || fail 'ble.sh installation failed'
+  fi
 }
 
 section_dotfiles() {
@@ -644,7 +655,7 @@ section_docker() {
 }
 
 section_shell() {
-  local fish_path
+  local bash_path
   local current_shell
 
   say "Login shell"
@@ -654,30 +665,30 @@ section_shell() {
     return
   fi
 
-  fish_path="$(command -v fish 2>/dev/null || true)"
-  [[ -n "$fish_path" ]] || {
+  bash_path="$(command -v bash 2>/dev/null || true)"
+  [[ -n "$bash_path" ]] || {
     if [[ "$CHECK" == true ]]; then
-      mark_drift "Fish is not installed"
+      mark_drift "Bash is not installed"
       return
     fi
-    fail "Fish is unavailable; run the apt section first"
+    fail "Bash is unavailable; run the apt section first"
   }
 
   current_shell="$(getent passwd "$USER" | cut -d: -f7)"
-  if [[ "$current_shell" == "$fish_path" ]]; then
-    ok "Fish is already the login shell"
+  if [[ "$current_shell" == "$bash_path" ]]; then
+    ok "Bash is already the login shell"
     return
   fi
 
   if [[ "$CHECK" == true ]]; then
-    mark_drift "login shell is $current_shell; expected $fish_path"
+    mark_drift "login shell is $current_shell; expected $bash_path"
     return
   fi
 
-  grep -Fxq "$fish_path" /etc/shells || fail "$fish_path is not listed in /etc/shells"
+  grep -Fxq "$bash_path" /etc/shells || fail "$bash_path is not listed in /etc/shells"
   has sudo || fail "sudo is required to change the login shell"
-  sudo chsh -s "$fish_path" "$USER"
-  ok "login shell changed to $fish_path"
+  sudo chsh -s "$bash_path" "$USER"
+  ok "login shell changed to $bash_path"
 }
 
 run_sections() {

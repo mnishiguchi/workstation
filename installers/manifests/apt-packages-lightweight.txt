@@ -46,3 +46,7 @@ xclip
 xdotool
 zip
 zoxide
+
+bash
+bash-completion
+make

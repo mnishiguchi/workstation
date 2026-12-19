@@ -17,8 +17,8 @@ readonly BUILD_MANIFEST="$MANIFEST_DIR/fedora-asahi-build-packages.txt"
 readonly EMBEDDED_MANIFEST="$MANIFEST_DIR/fedora-asahi-embedded-packages.txt"
 readonly MISE_FWUP_PLUGIN_URL="https://github.com/fwup-home/asdf-fwup.git"
 readonly -a MISE_EMBEDDED_TOOLS=(fwup@latest rebar@latest pipx:esptool@latest pipx:platformio@latest)
-readonly -a DEFAULT_SECTIONS=(preflight directories packages desktop fonts dotfiles mise shell verify)
-readonly -a ALL_SECTIONS=(preflight directories packages desktop fonts dotfiles mise build runtimes embedded shell verify)
+readonly -a DEFAULT_SECTIONS=(preflight directories packages desktop fonts dotfiles blesh mise shell verify)
+readonly -a ALL_SECTIONS=(preflight directories packages desktop fonts dotfiles blesh mise build runtimes embedded shell verify)
 readonly -a MISE_TOOLS=(yazi@latest shfmt@latest github:linebender/resvg@0.50.0)
 readonly -a MISE_RUNTIMES=(erlang@28 elixir@1.19.5-otp-28 node@24 python@3.12 ruby@latest go@latest rust@latest uv@latest)
 
@@ -51,13 +51,13 @@ Restore the Fedora Asahi Remix ARM64 KDE workstation.
 Options:
   --check                 Report managed-state drift without changing the system.
   --only <sections>       Run comma-separated sections in dependency order:
-                          preflight,directories,packages,desktop,fonts,dotfiles,
+                          preflight,directories,packages,desktop,fonts,dotfiles,blesh,
                           mise,build,runtimes,embedded,shell,verify
-  --skip-shell-change     Do not set Fish as the login shell.
+  --skip-shell-change     Do not set Bash as the login shell.
   -h, --help              Show this help.
 
 Default sections:
-  preflight,directories,packages,desktop,fonts,dotfiles,mise,shell,verify
+  preflight,directories,packages,desktop,fonts,dotfiles,blesh,mise,shell,verify
 
 Optional development setup:
   ./fedora-asahi-bootstrap.sh --only build,runtimes
@@ -256,6 +256,17 @@ section_fonts() {
   fi
 }
 
+section_blesh() {
+  say 'Bash line editor (ble.sh)'
+  if [[ "$CHECK" == true ]]; then
+    if ! bash "$SCRIPT_DIR/user/blesh-install.sh" --check; then
+      mark_drift 'ble.sh revision differs; run --only blesh'
+    fi
+  else
+    bash "$SCRIPT_DIR/user/blesh-install.sh" || fail 'ble.sh installation failed'
+  fi
+}
+
 section_dotfiles() {
   say 'Dotfiles'
   if ! sync_dotfiles "$DOTFILES_DIR" "$CHECK"; then
@@ -443,36 +454,36 @@ section_embedded() {
 }
 
 section_shell() {
-  local fish_path current_shell username
-  say 'Fish login shell'
+  local bash_path current_shell username
+  say 'Bash login shell'
   [[ "$CHANGE_SHELL" == true ]] || { ok 'login shell change skipped'; return; }
-  fish_path="$(command -v fish 2>/dev/null || true)"
-  [[ -n "$fish_path" && "$fish_path" == /* ]] || {
-    if [[ "$CHECK" == true ]]; then mark_drift 'Fish is missing'; return; fi
-    fail 'Fish is missing; run the packages section first'
+  bash_path="$(command -v bash 2>/dev/null || true)"
+  [[ -n "$bash_path" && "$bash_path" == /* ]] || {
+    if [[ "$CHECK" == true ]]; then mark_drift 'Bash is missing'; return; fi
+    fail 'Bash is missing; run the packages section first'
   }
   username="$(id -un)"
   current_shell="$(getent passwd "$username" | cut -d: -f7)"
 
-  if ! grep -Fxq "$fish_path" "$SHELLS_FILE"; then
+  if ! grep -Fxq "$bash_path" "$SHELLS_FILE"; then
     if [[ "$CHECK" == true ]]; then
-      mark_drift "Fish is not registered in $SHELLS_FILE: $fish_path"
+      mark_drift "Bash is not registered in $SHELLS_FILE: $bash_path"
     else
-      printf '%s\n' "$fish_path" | sudo tee -a "$SHELLS_FILE" >/dev/null
-      ok "registered Fish in $SHELLS_FILE"
+      printf '%s\n' "$bash_path" | sudo tee -a "$SHELLS_FILE" >/dev/null
+      ok "registered Bash in $SHELLS_FILE"
     fi
   fi
 
-  if [[ "$current_shell" != "$fish_path" ]]; then
+  if [[ "$current_shell" != "$bash_path" ]]; then
     if [[ "$CHECK" == true ]]; then
-      mark_drift "login shell is $current_shell; expected $fish_path"
+      mark_drift "login shell is $current_shell; expected $bash_path"
     else
-      chsh -s "$fish_path"
-      [[ "$(getent passwd "$username" | cut -d: -f7)" == "$fish_path" ]] || fail 'Fish login shell change could not be verified'
-      ok "login shell changed to $fish_path; log out and back in to use it"
+      chsh -s "$bash_path"
+      [[ "$(getent passwd "$username" | cut -d: -f7)" == "$bash_path" ]] || fail 'Bash login shell change could not be verified'
+      ok "login shell changed to $bash_path; log out and back in to use it"
     fi
   else
-    ok "Fish is already the login shell: $fish_path"
+    ok "Bash is already the login shell: $bash_path"
   fi
 }
 
@@ -487,7 +498,7 @@ verify_mise_command() {
 
 section_verify() {
   local tool version_flag
-  local -a commands=(fish tmux git gh nvim alacritty eza fzf zoxide rg jq just lazygit copyq fcitx5 clangd)
+  local -a commands=(bash tmux git gh nvim alacritty eza fzf zoxide rg jq just lazygit copyq fcitx5 clangd)
   say 'Executable and configuration verification'
   for tool in "${commands[@]}"; do
     version_flag=--version
@@ -507,14 +518,14 @@ section_verify() {
     mark_drift 'mise is missing'
   fi
 
-  if [[ -f "$DOTFILES_DIR/fish/config.fish" ]]; then
-    if fish -n "$DOTFILES_DIR/fish/config.fish"; then
-      ok 'Fish configuration syntax'
+  if [[ -f "$DOTFILES_DIR/bash/bashrc" ]]; then
+    if bash -n "$DOTFILES_DIR/bash/bashrc"; then
+      ok 'Bash configuration syntax'
     else
-      mark_drift 'Fish configuration syntax check failed'
+      mark_drift 'Bash configuration syntax check failed'
     fi
   else
-    mark_drift 'dotfiles Fish configuration is unavailable; run the dotfiles section'
+    mark_drift 'dotfiles Bash configuration is unavailable; run the dotfiles section'
   fi
 }
 

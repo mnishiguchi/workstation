@@ -7,7 +7,7 @@ trap 'rm -rf -- "$scratch"' EXIT
 export HOME="$scratch/home"
 export XDG_CONFIG_HOME="$HOME/.config" XDG_CACHE_HOME="$HOME/.cache"
 export XDG_DATA_HOME="$HOME/.local/share" XDG_STATE_HOME="$HOME/.local/state"
-export SHELL=/usr/bin/fish
+export SHELL=/usr/bin/bash
 export TEST_PLATFORM=Linux
 unset IDF_PATH
 export XDG_CURRENT_DESKTOP=X-Cinnamon
@@ -35,10 +35,12 @@ elif [ "$name" = eim ] && [ "$1" = list ]; then
   echo 'v5.5.5 [Finished]'
 elif [ "$name" = tmux ] && [ "$1" = show-options ]; then
   if [ "${NO_TMUX:-}" = yes ]; then exit 1; fi
-  echo /usr/bin/fish
-elif [ "$name" = fish ] && [ "$1" = -n ]; then
+  echo /usr/bin/bash
+elif [ "$name" = bash ] && [ "$1" = -n ]; then
   if [ "${BAD_SYNTAX:-}" = yes ]; then echo 'simulated syntax failure' >&2; exit 1; fi
   test -f "$2"
+elif [ "$name" = bash ] && [ "$1" != --version ]; then
+  exec /bin/bash "$@"
 else
   echo "$name mock version"
 fi
@@ -53,7 +55,7 @@ echo 'krunner mock version'
 SH
 cat > "$scratch/mock/dscl" <<'SH'
 #!/bin/sh
-echo 'UserShell: /opt/homebrew/bin/fish'
+echo 'UserShell: /opt/homebrew/bin/bash'
 SH
 cat > "$scratch/mock/dotfiles-macos-snippets-sync" <<'SH'
 #!/bin/sh
@@ -61,11 +63,11 @@ case "${1:-}" in --verify) exit 0;; esac
 exit 2
 SH
 chmod +x "$scratch/mock/"*
-for tool in fish tmux git mise nvim yazi fzf rg eza zoxide just lazygit copyq docker; do
+for tool in bash tmux git mise nvim yazi fzf rg eza zoxide just lazygit copyq docker; do
   ln -s tool "$scratch/mock/$tool"
 done
 # Keep real platform apps and workstation tools out of negative checks.
-for utility in basename bash cat chmod date dirname hostname id ln mkdir mv readlink rm touch; do
+for utility in basename cat chmod date dirname hostname id ln mkdir mv readlink rm touch; do
   ln -s "$(command -v "$utility")" "$scratch/mock/$utility"
 done
 export PATH="$scratch/mock"
@@ -79,9 +81,9 @@ output=$("$doctor" 2>&1)
 [[ "$output" == *'OK: CopyQ clipboard manager'* ]]
 [[ "$output" == *'OK: Docker CLI'* && "$output" == *'OK: Docker Compose'* ]]
 [[ "$output" == *'Required failures: 0; advisory warnings: 0'* ]]
-[[ "$output" != *'install.sh:'* && "$output" != *'OK: fish:'* ]]
+[[ "$output" != *'install.sh:'* && "$output" != *'OK: bash:'* ]]
 output=$("$doctor" --verbose 2>&1)
-[[ "$output" == *'install.sh: ok'* && "$output" == *"OK: fish: $scratch/mock/fish"* ]]
+[[ "$output" == *'install.sh: ok'* && "$output" == *"OK: bash: $scratch/mock/bash"* ]]
 [[ "$output" == *'Required failures: 0; advisory warnings: 0'* ]]
 output=$("$doctor" -v 2>&1)
 [[ "$output" == *'install.sh: ok'* ]]

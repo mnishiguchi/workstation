@@ -68,7 +68,7 @@ section should report that configuration is already synchronized.
 | --- | --- |
 | [LMDE / Cinnamon](../installers/docs/lmde-clean-install.md) | APT, Flatpak, and Mise tools resolve. Check Cinnamon settings, Super+Space opens Rofi, and the power actions appear in search. |
 | [Fedora Asahi / KDE](../installers/docs/fedora-asahi.md) | DNF and Mise tools resolve. Verify KDE preferences and shortcuts in Plasma Wayland. Check Super+Space, Fcitx5 and the intended clipboard shortcut. |
-| [macOS](../installers/docs/macos-setup.md) | Homebrew and Mise tools resolve in Fish. Check Alacritty and regenerate or verify Spotlight snippet apps if used. |
+| [macOS](../installers/docs/macos-setup.md) | Homebrew and Mise tools resolve in Bash. Check Alacritty and regenerate or verify Spotlight snippet apps if used. |
 | [Browser policies](../installers/docs/browser-extensions.md) | For opted-in settings, check policies and extensions in the browser UI after reloading policy and compare with the scripts’ `--check` output. |
 
 Mocked tests cover package and policy command handling. Real installs,

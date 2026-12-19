@@ -18,7 +18,7 @@ intentional differences and distinguish verified behavior from experiments.
 | File manager | Nemo | Dolphin | Finder |
 | System packages | APT | DNF | Homebrew |
 
-Fish, Alacritty, Neovim, Mise, the official Codex CLI installer, and the shared
+Bash, Alacritty, Neovim, Mise, the official Codex CLI installer, and the shared
 snippet engine are common across platforms. Keep reusable snippet data separate
 from the platform launchers.
 

@@ -26,3 +26,6 @@ brew "zoxide"
 
 cask "font-fira-code-nerd-font"
 # Alacritty's cask is disabled; install the upstream DMG manually.
+brew "bash-completion@2"
+brew "gawk"
+brew "make"

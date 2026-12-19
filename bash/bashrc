@@ -7,6 +7,8 @@ case "$-" in
   ;;
 esac
 
+WORKSTATION_BASHRC_LOADED=1
+
 ## Bash behavior
 
 HISTCONTROL=ignoreboth
@@ -75,6 +77,14 @@ path_prepend \
 paths() {
   tr ':' '\n' <<<"$PATH"
 }
+
+## Optional Bash Line Editor (installed separately, never downloaded here)
+
+if [[ -z ${BLE_VERSION:-} && ${WORKSTATION_NO_BLE:-0} != 1 && -t 0 && -t 1 ]]; then
+  if [[ -r "$XDG_DATA_HOME/blesh/ble.sh" ]]; then
+    source "$XDG_DATA_HOME/blesh/ble.sh" --noattach
+  fi
+fi
 
 ## Mise
 
@@ -183,6 +193,8 @@ fi
 if ! shopt -oq posix; then
   if [[ -r /usr/share/bash-completion/bash_completion ]]; then
     source /usr/share/bash-completion/bash_completion
+  elif [[ -n ${HOMEBREW_PREFIX:-} && -r "$HOMEBREW_PREFIX/etc/profile.d/bash_completion.sh" ]]; then
+    source "$HOMEBREW_PREFIX/etc/profile.d/bash_completion.sh"
   elif [[ -r /etc/bash_completion ]]; then
     source /etc/bash_completion
   fi
@@ -202,14 +214,14 @@ if command -v fzf >/dev/null 2>&1 && command fzf --version >/dev/null 2>&1; then
     "--color=pointer:#ff87d7,marker:#ff87d7,spinner:#ff87d7"
   )
 
-  if [[ -n "${FZF_DEFAULT_OPTS:-}" ]]; then
-    export FZF_DEFAULT_OPTS="$FZF_DEFAULT_OPTS ${fzf_default_opts[*]}"
-  else
-    export FZF_DEFAULT_OPTS="${fzf_default_opts[*]}"
-  fi
+  case " ${FZF_DEFAULT_OPTS:-} " in
+    *" ${fzf_default_opts[*]} "*) ;;
+    *) export FZF_DEFAULT_OPTS="${FZF_DEFAULT_OPTS:+$FZF_DEFAULT_OPTS }${fzf_default_opts[*]}" ;;
+  esac
 
-  if fzf --bash >/dev/null 2>&1; then
-    eval "$(fzf --bash)"
+  if fzf_init=$(fzf --bash 2>/dev/null); then
+    eval "$fzf_init"
+    unset fzf_init
   else
     if [[ -r /usr/share/doc/fzf/examples/key-bindings.bash ]]; then
       source /usr/share/doc/fzf/examples/key-bindings.bash
@@ -246,12 +258,12 @@ y() {
     return 127
   fi
 
-  tmp="$(mktemp -t yazi-cwd.XXXXXX)"
+  tmp="$(mktemp -t yazi-cwd.XXXXXX)" || return
 
   command yazi "$@" --cwd-file="$tmp"
 
   if [[ -f "$tmp" ]]; then
-    newcwd="$(sed 's/^[[:space:]]*//; s/[[:space:]]*$//' "$tmp")"
+    newcwd="$(cat -- "$tmp")"
 
     if [[ -n "$newcwd" ]]; then
       if [[ "$newcwd" != "$PWD" ]]; then
@@ -271,7 +283,7 @@ y() {
 if ! command -v open >/dev/null 2>&1; then
   open() {
     if command -v xdg-open >/dev/null 2>&1; then
-      nohup command xdg-open "$@" >/dev/null 2>/dev/null &
+      nohup xdg-open "$@" >/dev/null 2>/dev/null &
     else
       echo "open: xdg-open not found" >&2
       return 127
@@ -338,22 +350,48 @@ if [[ -z "${debian_chroot:-}" ]]; then
   fi
 fi
 
+# Readline nonprinting markers must be literal bytes when expanded from a variable.
+prompt_paint() {
+  if [[ ${WORKSTATION_PROMPT_COLOR:-1} == 0 || ${TERM:-dumb} == dumb ]]; then
+    printf -v REPLY '%s' "$2"
+  else
+    printf -v REPLY '\001\033[%sm\002%s\001\033[0m\002' "$1" "$2"
+  fi
+}
+
 git_branch_prompt() {
-  local branch
-
-  if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-    return 0
+  local line branch='' oid='' ahead=0 behind=0 staged=0 dirty=0 untracked=0 stash=0 conflicts=0 xy marks=''
+  local REPLY status up=↑ down=↓ staged_mark=● dirty_mark=✚ untracked_mark=… stash_mark=⚑ clean=✔ conflict_mark=✖
+  if [[ ${WORKSTATION_PROMPT_ASCII:-0} == 1 || $(locale charmap 2>/dev/null) != UTF-8 ]]; then
+    up='>'; down='<'; staged_mark='+'; dirty_mark='!'; untracked_mark='?'; stash_mark='*'; clean='OK'; conflict_mark='X'
   fi
-
-  branch="$(git symbolic-ref --quiet --short HEAD 2>/dev/null)"
-
-  if [[ -z "$branch" ]]; then
-    branch="$(git rev-parse --short HEAD 2>/dev/null)"
+  status=$(git --no-optional-locks status --porcelain=v2 --branch --show-stash 2>/dev/null) || return 0
+  while IFS= read -r line; do
+    case "$line" in
+      '# branch.head '*) branch=${line#\# branch.head } ;;
+      '# branch.oid '*) oid=${line#\# branch.oid } ;;
+      '# branch.ab '*) read -r _ _ ahead behind <<< "$line"; ahead=${ahead#+}; behind=${behind#-} ;;
+      '# stash '*) stash=${line#\# stash } ;;
+      '1 '*|'2 '*) xy=${line:2:2}; [[ ${xy:0:1} == . ]] || staged=$((staged+1)); [[ ${xy:1:1} == . ]] || dirty=$((dirty+1)) ;;
+      'u '*) conflicts=$((conflicts+1)) ;;
+      '? '*) untracked=$((untracked+1)) ;;
+    esac
+  done <<< "$status"
+  [[ $branch != '(detached)' ]] || branch=${oid:0:7}
+  [[ -n $branch ]] || return 0
+  [[ $ahead == 0 ]] || { prompt_paint 96 "$up$ahead"; marks+=$REPLY; }
+  [[ $behind == 0 ]] || { prompt_paint 96 "$down$behind"; marks+=$REPLY; }
+  [[ $staged == 0 ]] || { prompt_paint 33 "$staged_mark$staged"; marks+=$REPLY; }
+  [[ $dirty == 0 ]] || { prompt_paint 31 "$dirty_mark$dirty"; marks+=$REPLY; }
+  [[ $untracked == 0 ]] || { prompt_paint 95 "$untracked_mark$untracked"; marks+=$REPLY; }
+  [[ $stash == 0 ]] || { prompt_paint 34 "$stash_mark$stash"; marks+=$REPLY; }
+  [[ $conflicts == 0 ]] || { prompt_paint '1;31' "$conflict_mark$conflicts"; marks+=$REPLY; }
+  if [[ -z $marks ]]; then
+    prompt_paint 32 "$clean"
+    marks=$REPLY
   fi
-
-  if [[ -n "$branch" ]]; then
-    printf " (%s)" "$branch"
-  fi
+  prompt_paint '1;35' "$branch"
+  printf ' (%s|%s)' "$REPLY" "$marks"
 }
 
 bash_prompt() {
@@ -375,9 +413,9 @@ bash_prompt() {
   normal="\[\e[0m\]"
   bold_red="\[\e[1;31m\]"
   bold_green="\[\e[1;32m\]"
-  magenta="\[\e[35m\]"
+  magenta="\[\e[33m\]"
   green="\[\e[32m\]"
-  bold_blue="\[\e[1;34m\]"
+  bold_blue="\[\e[1;36m\]"
 
   chroot_part=""
   title_part=""
@@ -407,7 +445,9 @@ bash_prompt() {
     prompt_color="$bold_red"
   fi
 
-  git_part="$(git_branch_prompt)"
+  # Expand the value once via PS1; never embed branch text into prompt source.
+  WORKSTATION_GIT_PROMPT="$(git_branch_prompt)"
+  git_part='${WORKSTATION_GIT_PROMPT}'
 
   PS1="${title_part}${chroot_part}${user_color}\u${normal}@${green}\h${normal}:${bold_blue}\w${normal}${git_part}"$'\n'"${prompt_color}$ ${normal}"
 
@@ -446,3 +486,11 @@ prepend_prompt_command() {
 }
 
 prepend_prompt_command bash_prompt
+
+# Attach only after all prompt and completion hooks are initialized.
+if [[ -n ${BLE_VERSION:-} ]] && command -v ble-attach >/dev/null; then
+  if [[ -r "$XDG_CONFIG_HOME/bash/ble-settings.sh" ]]; then
+    source "$XDG_CONFIG_HOME/bash/ble-settings.sh"
+  fi
+  ble-attach
+fi

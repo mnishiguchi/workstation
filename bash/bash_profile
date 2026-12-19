@@ -1,0 +1,7 @@
+# Bash login shells must load the interactive configuration.
+if [[ -r "$HOME/.profile" ]]; then
+  source "$HOME/.profile"
+fi
+if [[ -z ${WORKSTATION_BASHRC_LOADED:-} && -r "$HOME/.bashrc" ]]; then
+  source "$HOME/.bashrc"
+fi

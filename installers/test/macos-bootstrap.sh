@@ -4,7 +4,7 @@
 # Offline regression tests. No Homebrew, network, sudo or real home mutations.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
-REAL_FISH=$(command -v fish || true)
+REAL_BASH=$(command -v bash || true)
 TMP="$(mktemp -d)"
 TMP="$(cd "$TMP" && pwd -P)"
 trap 'rm -rf "$TMP"' EXIT
@@ -145,9 +145,9 @@ section_dotfiles
 printf '#!/bin/bash\nexit 1\n' > "$DOTFILES_DIR/install.sh"
 if (section_dotfiles); then exit 1; fi
 # Shell registration, post-change verification, and opt-in tmux update.
-mkdir -p "$TMP/bin"
-printf '#!/bin/sh\necho fish 3.7.1\n' > "$TMP/bin/fish"
-chmod +x "$TMP/bin/fish"
+mkdir -p "$TMP/bin" "$TMP/prefix/bin"
+printf '#!/bin/sh\necho bash 5.2\n' > "$TMP/prefix/bin/bash"
+chmod +x "$TMP/prefix/bin/bash"
 export PATH="$TMP/bin:$PATH"
 LOGIN=/bin/bash
 REGISTERED=false
@@ -171,10 +171,10 @@ section_shell
 CHECK=false
 DRIFT=0
 section_shell
-[[ "$LOGIN" == "$TMP/bin/fish" && "$REGISTERED" == true && "$TMUX_SHELL" == /bin/bash ]]
+[[ "$LOGIN" == "$TMP/prefix/bin/bash" && "$REGISTERED" == true && "$TMUX_SHELL" == /bin/bash ]]
 UPDATE_TMUX=true
 section_shell
-[[ "$TMUX_SHELL" == "$TMP/bin/fish" ]]
+[[ "$TMUX_SHELL" == "$TMP/prefix/bin/bash" ]]
 CHECK=true
 section_shell
 [[ "$DRIFT" == 0 ]]
@@ -207,40 +207,42 @@ rm "$TMP/mise.ready"
 section_mise
 grep -q '^use --global --yes neovim@latest yazi@latest' "$TMP/mise.log"
 # Verify the fresh session receives a clean environment and expected paths.
-cat > "$TMP/bin/fish-session" <<'FISH'
+cat > "$TMP/bin/bash-session" <<'FISH'
 #!/bin/bash
 set -eu
 # Bash 3.2 does not reliably stop on failed [[ ]] assertions with set -e.
 [[ -z "${MISE_SHELL:-}" && "$PATH" != *inherited-test* ]] || exit 1
-[[ "$#" == 4 && "$1" == -lic && "$3" == /expected/nvim && "$4" == /expected/yazi ]] || exit 1
-[[ "$2" == *'command -s nvim'* && "$2" == *'command yazi --version'* ]] || exit 1
+[[ "$#" == 5 && "$1" == -lic && "$4" == /expected/nvim && "$5" == /expected/yazi ]] || exit 1
+[[ "$2" == *'command -v nvim'* && "$2" == *'command yazi --version'* ]] || exit 1
 FISH
-chmod +x "$TMP/bin/fish-session"
-MISE_SHELL=fish PATH="/inherited-test:$PATH" verify_fresh_fish "$TMP/bin/fish-session" /expected/nvim /expected/yazi
-if verify_fresh_fish "$TMP/bin/fish-session" /wrong/nvim /expected/yazi; then exit 1; fi
-# Real Fish coverage in CI: use an isolated configuration and fake tool
+chmod +x "$TMP/bin/bash-session"
+MISE_SHELL=bash PATH="/inherited-test:$PATH" verify_fresh_bash "$TMP/bin/bash-session" /expected/nvim /expected/yazi
+if verify_fresh_bash "$TMP/bin/bash-session" /wrong/nvim /expected/yazi; then exit 1; fi
+# Real Bash coverage in CI: use an isolated configuration and fake tool
 # executables, not the user's startup files or Mise installation.
-if [[ -n "$REAL_FISH" ]]; then
+# Expand HOME in the child Bash process.
+# shellcheck disable=SC2016
+if [[ -n "$REAL_BASH" ]] && [[ $(env HOME="$TMP" "$REAL_BASH" -lc 'printf %s "$HOME"') == "$TMP" ]]; then
   (
-    export HOME="$TMP/fish-home"
-    mkdir -p "$HOME/.config/fish" "$HOME/tools" "$HOME/other"
+    export HOME="$TMP/bash-home"
+    mkdir -p "$HOME" "$HOME/tools" "$HOME/other"
     for tool in nvim yazi; do
       printf '#!/bin/sh\nexit 0\n' > "$HOME/tools/$tool"
       chmod +x "$HOME/tools/$tool"
     done
     ln -s "$HOME/tools/nvim" "$HOME/other/nvim"
-    # Expand these variables in Fish, not in this Bash process.
+    # Expand these variables in Bash, not in this Bash process.
     # shellcheck disable=SC2016
-    printf 'set -gx PATH "$HOME/other" "$HOME/tools" $PATH\n' > "$HOME/.config/fish/config.fish"
-    verify_fresh_fish "$REAL_FISH" "$HOME/tools/nvim" "$HOME/tools/yazi"
+    printf 'export PATH="$HOME/other:$HOME/tools:$PATH"\n' > "$HOME/.bash_profile"
+    verify_fresh_bash "$REAL_BASH" "$HOME/tools/nvim" "$HOME/tools/yazi"
     # Replace the alias with a different executable to simulate shadowing.
     unlink "$HOME/other/nvim"
     cp "$HOME/tools/nvim" "$HOME/other/nvim"
-    if verify_fresh_fish "$REAL_FISH" "$HOME/tools/nvim" "$HOME/tools/yazi"; then exit 1; fi
-    printf 'Real Fish path-resolution tests passed.\n'
+    if verify_fresh_bash "$REAL_BASH" "$HOME/tools/nvim" "$HOME/tools/yazi"; then exit 1; fi
+    printf 'Real Bash path-resolution tests passed.\n'
   )
 else
-  printf 'Real Fish not installed; integration test skipped.\n'
+  printf 'Real Bash login resets HOME or is unavailable; integration test skipped.\n'
 fi
 bash "$ROOT/test/macos-colima-setup.sh"
 printf 'macOS bootstrap regression tests passed.\n'

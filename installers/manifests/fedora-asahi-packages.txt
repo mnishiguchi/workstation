@@ -33,3 +33,7 @@ wget2-wget
 wl-clipboard
 zoxide
 7zip
+bash
+bash-completion
+gawk
+make

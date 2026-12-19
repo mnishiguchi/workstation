@@ -260,7 +260,10 @@ run_section() {
 section_shell() {
   ensure_dir "$XDG_CONFIG_HOME/fish"
 
+  ensure_dir "$XDG_CONFIG_HOME/bash"
   link_path "$script_dir/bash/bashrc" "$HOME/.bashrc"
+  link_path "$script_dir/bash/bash_profile" "$HOME/.bash_profile"
+  link_path "$script_dir/bash/ble-settings.sh" "$XDG_CONFIG_HOME/bash/ble-settings.sh"
   link_path "$script_dir/fish/config.fish" "$XDG_CONFIG_HOME/fish/config.fish"
 }
 

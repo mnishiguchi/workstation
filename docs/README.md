@@ -12,6 +12,7 @@ Choose your platform guide for prerequisites, bootstrap commands and verificatio
 ## Everyday use
 
 - [Configuration and diagnostics](configuration.md)
+- [Bash-first shell migration](bash-first.md)
 - [Codex CLI setup](../installers/docs/codex-cli.md)
 - [Command reference](../bin/README.md)
 - [Alacritty local overrides](../alacritty/README.md)

@@ -74,7 +74,7 @@ report_tool_problem() {
   esac
 }
 
-for tool in fish tmux git mise nvim yazi fzf rg eza zoxide just lazygit; do
+for tool in bash tmux git mise nvim yazi fzf rg eza zoxide just lazygit; do
   case "$tool" in tmux) flag=-V;; *) flag=--version;; esac
   if ! path=$(command -v "$tool"); then
     report_tool_problem "$tool" "$tool not found on PATH; install it or check PATH."
@@ -209,13 +209,20 @@ if [[ "$embedded" == true ]]; then
   fi
 fi
 
-fish_config="${XDG_CONFIG_HOME:-$HOME/.config}/fish/config.fish"
-if command -v fish >/dev/null 2>&1 && details=$(fish -n "$fish_config" 2>&1); then
-  if [[ "$verbose" == true ]]; then show_details "$details"; fi
-  ok_detail 'Fish syntax' "$fish_config"
+# ble.sh is optional for interactive use; report its managed revision separately.
+if details=$(bash "$root/installers/user/blesh-install.sh" --check 2>&1); then
+  ok_detail 'ble.sh pinned revision' "$details"
 else
-  fail "Fish config syntax check failed: $fish_config"
-  if command -v fish >/dev/null 2>&1; then show_details "$details" >&2; fi
+  printf 'Info: ble.sh optional enhancement: %s\n' "$details"
+fi
+
+bash_config="$HOME/.bashrc"
+if command -v bash >/dev/null 2>&1 && details=$(bash -n "$bash_config" 2>&1); then
+  if [[ "$verbose" == true ]]; then show_details "$details"; fi
+  ok_detail 'Bash syntax' "$bash_config"
+else
+  fail "Bash config syntax check failed: $bash_config"
+  if command -v bash >/dev/null 2>&1; then show_details "$details" >&2; fi
 fi
 launcher="$HOME/.local/bin/dotfiles-terminal"
 if [[ -x "$launcher" ]]; then
@@ -225,12 +232,12 @@ else
 fi
 if [[ "$(uname -s)" == Darwin ]]; then
   login=$(dscl . -read "/Users/$(id -un)" UserShell 2>/dev/null) || login=''
-  case "$login" in */fish) ok_detail 'Login shell' "$login";; *) warn "Login shell is not Fish: $login";; esac
+  case "$login" in */bash) ok_detail 'Login shell' "$login";; *) warn "Login shell is not Bash: $login";; esac
 else
-  case "${SHELL:-}" in */fish) ok_detail 'Login environment' "$SHELL";; *) warn 'Login environment is not Fish';; esac
+  case "${SHELL:-}" in */bash) ok_detail 'Login environment' "$SHELL";; *) warn 'Login environment is not Bash';; esac
 fi
 if shell=$(tmux show-options -gv default-shell 2>/dev/null); then
-  case "$shell" in */fish) ok_detail 'tmux default-shell' "$shell";; *) warn "tmux default-shell: $shell";; esac
+  case "$shell" in */bash) ok_detail 'tmux default-shell' "$shell";; *) warn "tmux default-shell: $shell";; esac
 else warn 'No accessible tmux server; test a new terminal manually'; fi
 printf '\nRequired failures: %s; advisory warnings: %s\n' "$failures" "$warnings"
 ((failures == 0))

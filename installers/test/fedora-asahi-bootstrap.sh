@@ -17,9 +17,9 @@ VERSION_ID=45
 RELEASE_TYPE=development
 PRETTY_NAME="Fedora Linux Asahi Remix 45 (KDE)"
 OS
-printf '%s\n' "$TMP/bin/fish" > "$SHELLS_FILE"
-printf '#!/bin/sh\nexit 0\n' > "$TMP/bin/fish"
-chmod +x "$TMP/bin/fish"
+printf '%s\n' "$TMP/bin/bash" > "$SHELLS_FILE"
+printf '#!/bin/sh\nexec /bin/bash "$@"\n' > "$TMP/bin/bash"
+chmod +x "$TMP/bin/bash"
 export PATH="$TMP/bin:$PATH"
 touch "$TMP/installed-packages" "$TMP/dnf.log" "$TMP/mise.log"
 
@@ -56,7 +56,7 @@ getent() {
     printf '%s\n' 'dialout:x:20:'
     return 0
   fi
-  printf 'testuser:x:1000:1000::%s:%s\n' "$HOME" "$TMP/bin/fish"
+  printf 'testuser:x:1000:1000::%s:%s\n' "$HOME" "$TMP/bin/bash"
 }
 
 # Target detection accepts only Fedora Asahi Remix on aarch64.
@@ -133,7 +133,7 @@ section_fonts >/dev/null
 # Dotfiles verification reuses the explicit checkout and does not clone.
 DOTFILES_TEST_DIR="$DOTFILES_DIR"
 export DOTFILES_MOCK_STATE="$TMP/dotfiles-synchronized"
-mkdir -p "$DOTFILES_TEST_DIR/fish"
+mkdir -p "$DOTFILES_TEST_DIR/bash"
 git -C "$DOTFILES_TEST_DIR" init -q
 cat > "$DOTFILES_TEST_DIR/install.sh" <<'INSTALL'
 #!/usr/bin/env bash
@@ -163,7 +163,7 @@ DRIFT=0
 section_dotfiles >/dev/null
 [[ "$DRIFT" == 0 ]]
 
-# Fish is already registered and is the current login shell.
+# Bash is already registered and is the current login shell.
 section_shell >/dev/null
 
 # Mise tools are verified in check mode and installed in dependency order.

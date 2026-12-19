@@ -65,12 +65,12 @@ A check reporting missing components exits with status 1. Preflight reports
 macOS support, developer-tool health, Homebrew permissions and lock files.
 Recognized blocking failures stop package installation; other doctor warnings
 are advisory. Checks may refresh local Homebrew metadata but do not install
-packages. Executable verification also starts an isolated interactive Fish
-login shell; normal Fish startup can update its own caches or universal
+packages. Executable verification also starts an isolated interactive Bash
+login shell; normal Bash startup can update its own caches or shell
 variables. The restore creates
 XDG directories, installs essential packages from `manifests/Brewfile`, applies dotfiles
 with conflict backups, installs Neovim/Yazi through Mise, checks Alacritty and
-sets Fish as the login shell and smoke-tests core executables. It never upgrades all packages, removes unlisted
+sets Bash as the login shell and smoke-tests core executables. It never upgrades all packages, removes unlisted
 packages, overwrites existing repository changes or changes SSH keys.
 Homebrew may upgrade dependencies required to install packages.
 
@@ -156,11 +156,11 @@ Linux.
 ```bash
 ./macos-bootstrap.sh --only verify
 dotfiles-doctor
-command -v fish tmux mise
+command -v bash tmux mise
 mise ls --global
 mise which nvim
 mise which yazi
-fish -lic 'type -a nvim yazi; nvim --version; yazi --version'
+bash -lic 'type -a nvim yazi; nvim --version; yazi --version'
 ssh -T git@github.com
 ```
 
@@ -197,10 +197,10 @@ For Alacritty startup problems, isolate the terminal from tmux:
   run `mise reshim` and `mise doctor`. The bootstrap never deletes that file.
   Protect
   an owned regular `~/.netrc` with mode 0600; never print credentials.
-- `dotfiles-doctor` checks the current shell's PATH. Open a new Fish login shell
+- `dotfiles-doctor` checks the current shell's PATH. Open a new Bash login shell
   and test `ls`, `zi`, Neovim, Yazi, clipboard and font rendering from Alacritty.
   Bootstrap verification compares the actual Neovim and Yazi executables in a
-  fresh Fish login shell with the paths reported by Mise (including symlink
+  fresh Bash login shell with the paths reported by Mise (including symlink
   equivalence). GUI acceptance is manual; smoke tests cannot prove it.
 
 ## Repository boundary

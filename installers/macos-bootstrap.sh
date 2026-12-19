@@ -9,8 +9,8 @@ readonly BREWFILE="$SCRIPT_DIR/manifests/Brewfile"
 readonly DOTFILES_DIR="${DOTFILES_DIR:-$(dirname -- "$SCRIPT_DIR")}"
 # shellcheck source=dotfiles.sh
 source "$SCRIPT_DIR/dotfiles.sh"
-readonly -a DEFAULT_SECTIONS=(preflight directories brew dotfiles mise alacritty shell verify)
-readonly -a ALL_SECTIONS=(preflight directories brew dotfiles mise alacritty shell copyq colima verify optional build runtimes linkage)
+readonly -a DEFAULT_SECTIONS=(preflight directories brew dotfiles blesh mise alacritty shell verify)
+readonly -a ALL_SECTIONS=(preflight directories brew dotfiles blesh mise alacritty shell copyq colima verify optional build runtimes linkage)
 readonly -a MISE_TOOLS=(neovim@latest yazi@latest)
 readonly -a MISE_RUNTIMES=(erlang@28 elixir@1.19.5-otp-28 node@24 python@3.12 ruby@latest go@latest rust@latest uv@latest)
 CHECK=false
@@ -36,13 +36,13 @@ Usage: macos-bootstrap.sh [options]
 
   --check             Check managed state without installing or changing settings.
   --only <sections>   Comma-separated sections (run in dependency order).
-                      preflight,directories,brew,dotfiles,mise,alacritty,shell,
+                      preflight,directories,brew,dotfiles,blesh,mise,alacritty,shell,
                       copyq,colima,verify,optional,build,runtimes,linkage
   --skip-shell-change Do not check or change the login shell.
-  --update-tmux       Update a running tmux server to use Fish (no panes killed).
+  --update-tmux       Update a running tmux server to use Bash (no panes killed).
   -h, --help          Show help.
 
-Default: preflight,directories,brew,dotfiles,mise,alacritty,shell,verify
+Default: preflight,directories,brew,dotfiles,blesh,mise,alacritty,shell,verify
 Optional: copyq (official upstream DMG; manual Gatekeeper approval),
           colima (Docker CLI and on-demand Linux VM),
           optional (extra tools), build (native build dependencies),
@@ -86,7 +86,7 @@ parse_args() {
     IFS=',' read -r -a requested <<<"$ONLY"
     for section in "${requested[@]}"; do
       case "$section" in
-      preflight | directories | brew | dotfiles | mise | alacritty | shell | copyq | colima | verify | optional | build | runtimes | linkage) ;;
+      preflight | directories | brew | dotfiles | blesh | mise | alacritty | shell | copyq | colima | verify | optional | build | runtimes | linkage) ;;
       *) fail "unknown section: $section" ;;
       esac
     done
@@ -212,6 +212,17 @@ section_build() {
   bundle_manifest "$SCRIPT_DIR/manifests/Brewfile.build"
 }
 
+section_blesh() {
+  say 'Bash line editor (ble.sh)'
+  if [[ "$CHECK" == true ]]; then
+    if ! bash "$SCRIPT_DIR/user/blesh-install.sh" --check; then
+      missing 'ble.sh revision differs; run --only blesh'
+    fi
+  else
+    bash "$SCRIPT_DIR/user/blesh-install.sh" || fail 'ble.sh installation failed'
+  fi
+}
+
 section_dotfiles() {
   say 'Dotfiles'
   if ! sync_dotfiles "$DOTFILES_DIR" "$CHECK"; then
@@ -333,33 +344,33 @@ section_colima() {
 }
 
 section_shell() {
-  local fish_path current_shell tmux_shell
+  local bash_path current_shell tmux_shell
   [[ "$CHANGE_SHELL" == true ]] || return 0
   say 'Login shell'
-  if ! fish_path="$(command -v fish)" || [[ "$fish_path" != /* ]] || ! "$fish_path" --version >/dev/null 2>&1; then
+  if ! bash_path="$(brew --prefix)/bin/bash" || [[ "$bash_path" != /* ]] || ! "$bash_path" --version >/dev/null 2>&1; then
     if [[ "$CHECK" == true ]]; then
-      missing 'Fish is missing'
+      missing 'Bash is missing'
       return
     fi
     fail 'run the brew section first'
   fi
   current_shell="$(login_shell)"
-  if ! shell_registered "$fish_path"; then
-    if [[ "$CHECK" == true ]]; then missing "Fish is not registered in /etc/shells: $fish_path"; else register_shell "$fish_path"; fi
+  if ! shell_registered "$bash_path"; then
+    if [[ "$CHECK" == true ]]; then missing "Bash is not registered in /etc/shells: $bash_path"; else register_shell "$bash_path"; fi
   fi
-  if [[ "$current_shell" != "$fish_path" ]]; then
-    if [[ "$CHECK" == true ]]; then missing "login shell is $current_shell; expected $fish_path"; else chsh -s "$fish_path"; fi
+  if [[ "$current_shell" != "$bash_path" ]]; then
+    if [[ "$CHECK" == true ]]; then missing "login shell is $current_shell; expected $bash_path"; else chsh -s "$bash_path"; fi
   fi
   if [[ "$CHECK" == false ]]; then
-    if [[ "$(login_shell)" != "$fish_path" ]] || ! shell_registered "$fish_path"; then
-      fail 'Fish login shell change could not be verified'
+    if [[ "$(login_shell)" != "$bash_path" ]] || ! shell_registered "$bash_path"; then
+      fail 'Bash login shell change could not be verified'
     fi
   fi
   if tmux_shell=$(tmux show-options -gv default-shell 2>/dev/null); then
-    if [[ "$tmux_shell" != "$fish_path" ]]; then
+    if [[ "$tmux_shell" != "$bash_path" ]]; then
       if [[ "$CHECK" == false && "$UPDATE_TMUX" == true ]]; then
-        tmux set-option -g default-shell "$fish_path" || fail 'could not update running tmux server'
-        [[ "$(tmux show-options -gv default-shell)" == "$fish_path" ]] || fail 'tmux shell change not verified'
+        tmux set-option -g default-shell "$bash_path" || fail 'could not update running tmux server'
+        [[ "$(tmux show-options -gv default-shell)" == "$bash_path" ]] || fail 'tmux shell change not verified'
       else
         if [[ "$CHECK" == true ]]; then
           missing 'Running tmux uses another shell; run --only shell --update-tmux, or log out and back in'
@@ -374,31 +385,25 @@ login_shell() { dscl . -read "/Users/$(id -un)" UserShell | sed 's/^UserShell: /
 shell_registered() { grep -Fxq "$1" /etc/shells; }
 register_shell() { printf '%s\n' "$1" | sudo tee -a /etc/shells >/dev/null; }
 
-verify_fresh_fish() {
-  local fish_path="$1" nvim_path="$2" yazi_path="$3" prefix
+verify_fresh_bash() {
+  local bash_path="$1" nvim_path="$2" yazi_path="$3" prefix
   prefix=$(brew --prefix) || return 1
   # Start without inherited Mise activation or project-specific PATH entries.
-  # Fish's normal startup may update its own caches or universal variables.
   # shellcheck disable=SC2016
   (cd "$HOME" && env -i HOME="$HOME" USER="$(id -un)" LOGNAME="$(id -un)" \
-    SHELL="$fish_path" TERM=xterm-256color LANG="${LANG:-en_US.UTF-8}" PATH="$prefix/bin:$prefix/sbin:$HOME/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin" \
+    SHELL="$bash_path" TERM=xterm-256color LANG="${LANG:-en_US.UTF-8}" PATH="$prefix/bin:$prefix/sbin:$HOME/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin" \
     XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}" XDG_DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}" \
     XDG_CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}" XDG_STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}" \
-    "$fish_path" -lic '
-      set -l nvim_path (command -s nvim)
-      set -l yazi_path (command -s yazi)
-      /bin/bash -c '\''[[ "$1" -ef "$2" && "$3" -ef "$4" ]]'\'' _ "$nvim_path" "$argv[1]" "$yazi_path" "$argv[2]"; or begin
-        printf "Fresh Fish tool paths: nvim=%s yazi=%s\n" "$nvim_path" "$yazi_path" >&2
-        exit 1
-      end
-      command nvim --version >/dev/null; and command yazi --version >/dev/null
-    ' "$nvim_path" "$yazi_path")
+    "$bash_path" -lic '
+      [[ "$(command -v nvim)" -ef "$1" && "$(command -v yazi)" -ef "$2" ]] || exit 1
+      command nvim --version >/dev/null && command yazi --version >/dev/null
+    ' _ "$nvim_path" "$yazi_path")
 }
 
 section_verify() {
   local tool flag binary nvim_path='' yazi_path=''
   say 'Executable verification'
-  for tool in fish tmux git mise eza fzf zoxide rg jq just lazygit; do
+  for tool in bash tmux git mise eza fzf zoxide rg jq just lazygit; do
     case "$tool" in tmux) flag=-V ;; *) flag=--version ;; esac
     if ! command -v "$tool" >/dev/null 2>&1 || ! "$tool" "$flag" >/dev/null 2>&1; then
       missing "missing or broken executable: $tool"
@@ -415,10 +420,10 @@ section_verify() {
     done
   fi
   if [[ -x "$HOME/.local/bin/dotfiles-terminal" ]]; then :; else missing 'terminal launcher missing'; fi
-  if ! fish -n "${XDG_CONFIG_HOME:-$HOME/.config}/fish/config.fish"; then
-    missing 'Fish config syntax check failed'
+  if ! bash -n "$HOME/.bashrc"; then
+    missing 'Bash config syntax check failed'
   elif [[ -n "$nvim_path" && -n "$yazi_path" ]]; then
-    verify_fresh_fish "$(command -v fish)" "$nvim_path" "$yazi_path" || missing 'Fresh Fish cannot resolve the expected Mise tools; review Mise activation and PATH'
+    verify_fresh_bash "$(brew --prefix)/bin/bash" "$nvim_path" "$yazi_path" || missing 'Fresh Bash cannot resolve the expected Mise tools; review Mise activation and PATH'
   fi
   if command -v brew >/dev/null 2>&1; then
     HOMEBREW_NO_AUTO_UPDATE=1 brew missing || missing 'Homebrew reports missing dependencies'

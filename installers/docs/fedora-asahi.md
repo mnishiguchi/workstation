@@ -30,7 +30,7 @@ the login shell changed, then check again:
 
 The default restore installs the verified DNF workstation and KDE integration
 packages, FiraCode Nerd Font, shared dotfile links, Mise-managed Yazi/shfmt/
-resvg, and Fish as the login shell. Use `--skip-shell-change` to keep your
+resvg, and Bash as the login shell. Use `--skip-shell-change` to keep your
 current login shell. KDE preferences, shortcuts, and browser policies are
 separate opt-in steps. Restore personal files and sign in to applications
 separately.

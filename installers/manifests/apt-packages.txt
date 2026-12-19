@@ -1,6 +1,8 @@
 # Core terminal and desktop utilities
 age
 alacritty
+bash
+bash-completion
 bat
 bitwise
 cinnamon
@@ -82,6 +84,7 @@ libwxgtk3.2-dev
 libxml2-utils
 libyaml-dev
 m4
+make
 ninja-build
 pkg-config
 postgresql-client
