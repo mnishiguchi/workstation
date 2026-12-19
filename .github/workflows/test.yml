@@ -57,16 +57,8 @@ jobs:
             sudo apt-get install -y imagemagick
           fi
           bash tests/image_share_test.sh
-      - name: Check Fish syntax
-        run: |
-          if [ "$(uname -s)" = Darwin ]; then
-            brew install fish
-          else
-            sudo apt-get update
-            sudo apt-get install -y fish
-          fi
-          fish -n fish/config.fish
-          bash tests/shell_health_test.sh
+      - name: Check Bash shell health
+        run: bash tests/shell_health_test.sh
 
   lint:
     defaults:
@@ -108,10 +100,9 @@ jobs:
       - name: Install regression test dependencies
         run: |
           if [ "$(uname -s)" = Darwin ]; then
-            command -v fish >/dev/null || brew install fish
             command -v jq >/dev/null || brew install jq
           else
-            sudo apt-get update && sudo apt-get install --yes fish jq
+            sudo apt-get update && sudo apt-get install --yes jq
           fi
       - name: Test bootstrap without installing packages
         run: /bin/bash test/macos-bootstrap.sh

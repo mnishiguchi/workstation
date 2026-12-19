@@ -7,7 +7,7 @@ the shared links.
 
 Alacritty 0.14 or later uses the shared terminal launcher to find Homebrew
 tools and attach to tmux `main`. If tmux is unavailable, it opens the login
-shell. Open Alacritty from the Dock to verify Fish, tmux, and font rendering.
+shell. Open Alacritty from the Dock to verify Bash, tmux, and font rendering.
 See the [local font override](../alacritty/) for display-specific settings.
 
 ## Launch Alacritty with Command + Return

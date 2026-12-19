@@ -13,7 +13,6 @@ fastfetch
 fd-find
 ffmpeg-free
 file
-fish
 fzf
 gh
 git

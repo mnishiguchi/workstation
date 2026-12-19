@@ -17,7 +17,6 @@ fastfetch
 fcitx
 fcitx-config-gtk
 fcitx-mozc
-fish
 flameshot
 flatpak
 fontconfig

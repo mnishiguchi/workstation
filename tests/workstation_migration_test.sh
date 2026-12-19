@@ -13,8 +13,12 @@ unset DOTFILES_DIR
 
 OLD="$TMP/legacy checkouts/dotfiles"
 mkdir -p "$OLD" "$HOME"
-cp -R "$ROOT/install.sh" "$ROOT/bash" "$ROOT/fish" "$ROOT/installers" "$OLD"
+cp -R "$ROOT/install.sh" "$ROOT/bash" "$ROOT/installers" "$OLD"
 bash "$OLD/install.sh" --only shell
+[[ ! -e "$XDG_CONFIG_HOME/fish" ]]
+# Existing user configuration is outside the managed shell scope.
+mkdir -p "$XDG_CONFIG_HOME/fish"
+printf "user configuration\n" > "$XDG_CONFIG_HOME/fish/config.fish"
 before=$(readlink "$HOME/.bashrc")
 
 for platform in macos fedora-asahi; do
@@ -42,3 +46,5 @@ fi
 bash "$TMP/workstation/install.sh" --only shell --force
 bash "$TMP/workstation/install.sh" --only shell --verify
 [[ "$(readlink "$HOME/.bashrc")" == "$TMP/workstation/bash/bashrc" ]]
+
+grep -qx "user configuration" "$XDG_CONFIG_HOME/fish/config.fish"

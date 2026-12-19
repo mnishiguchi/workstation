@@ -104,14 +104,14 @@ CHECK=false
 DRIFT=0
 section_packages >/dev/null
 [[ -s "$TMP/dnf.log" ]]
-rpm -q --quiet fish
+rpm -q --quiet fzf
 cp "$TMP/dnf.log" "$TMP/first-dnf.log"
 section_packages >/dev/null
 cmp "$TMP/first-dnf.log" "$TMP/dnf.log"
-sed -i '/^fish$/d' "$TMP/installed-packages"
+sed -i '/^fzf$/d' "$TMP/installed-packages"
 section_packages >/dev/null
-[[ $(tail -n 1 "$TMP/dnf.log") == 'dnf install --assumeyes fish' ]]
-(sudo() { :; }; sed -i '/^fish$/d' "$TMP/installed-packages"
+[[ $(tail -n 1 "$TMP/dnf.log") == 'dnf install --assumeyes fzf' ]]
+(sudo() { :; }; sed -i '/^fzf$/d' "$TMP/installed-packages"
   if (section_packages >/dev/null 2>&1); then
     echo 'packages accepted a successful DNF call without RPM readback' >&2
     exit 1

@@ -207,14 +207,14 @@ rm "$TMP/mise.ready"
 section_mise
 grep -q '^use --global --yes neovim@latest yazi@latest' "$TMP/mise.log"
 # Verify the fresh session receives a clean environment and expected paths.
-cat > "$TMP/bin/bash-session" <<'FISH'
+cat > "$TMP/bin/bash-session" <<'BASH'
 #!/bin/bash
 set -eu
 # Bash 3.2 does not reliably stop on failed [[ ]] assertions with set -e.
 [[ -z "${MISE_SHELL:-}" && "$PATH" != *inherited-test* ]] || exit 1
 [[ "$#" == 5 && "$1" == -lic && "$4" == /expected/nvim && "$5" == /expected/yazi ]] || exit 1
 [[ "$2" == *'command -v nvim'* && "$2" == *'command yazi --version'* ]] || exit 1
-FISH
+BASH
 chmod +x "$TMP/bin/bash-session"
 MISE_SHELL=bash PATH="/inherited-test:$PATH" verify_fresh_bash "$TMP/bin/bash-session" /expected/nvim /expected/yazi
 if verify_fresh_bash "$TMP/bin/bash-session" /wrong/nvim /expected/yazi; then exit 1; fi

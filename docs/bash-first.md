@@ -1,8 +1,7 @@
 # Bash-first workstation
 
-Bash is the default login shell on LMDE, Fedora Asahi and macOS. Fish remains
-installed and configured as a fallback. On macOS use Homebrew Bash, not the
-system Bash 3.2. No shell startup downloads or builds ble.sh.
+Bash is the only managed login shell on LMDE, Fedora Asahi and macOS.
+On macOS use Homebrew Bash, not the system Bash 3.2. No shell startup downloads or builds ble.sh.
 
 ## Migration
 
@@ -16,11 +15,13 @@ system Bash 3.2. No shell startup downloads or builds ble.sh.
 4. Run the platform bootstrap with `--only shell` (macOS can additionally use
    `--update-tmux`). Log out and back in. For existing tmux servers, update
    `default-shell` to the new login shell; existing panes are not changed.
-5. Run `dotfiles-doctor`. Keep Fish until satisfied.
+5. Run `dotfiles-doctor`.
 
 Use `WORKSTATION_NO_BLE=1 bash -i` to start without ble.sh. For a completely
-clean shell use `bash --noprofile --norc`. To roll back the login shell, run
-`chsh -s /absolute/path/to/fish` and log out and back in.
+clean shell use `bash --noprofile --norc`.
+Existing Fish installations and configuration are not removed automatically.
+If an old configuration symlink points to the removed repository file,
+review and remove that symlink manually if no longer needed.
 
 ## Prompt
 

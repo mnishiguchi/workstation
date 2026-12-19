@@ -116,29 +116,29 @@ when the project requires that SDK. Do not activate globally.
 
 The 2026-12-11 Fedora Asahi validation used EIM-managed ESP-IDF v5.5.4
 for ESP32-S3 builds; see the validation worklog linked above. The manual Git
-installation below remains valid for existing checkouts. There is no need to
+installation below uses the Bash installer for existing checkouts. There is no need to
 migrate a working SDK.
 
 Install a version required by the project using Espressif's official
-repository and installer. For the tested 5.5.5 release on Fish, when the
+repository and installer. For the 5.5.5 release, when the
 checkout does not already exist:
 
-```fish
+```bash
 mkdir -p ~/esp
 cd ~/esp
 git clone --branch v5.5.5 --recursive https://github.com/espressif/esp-idf.git esp-idf-v5.5.5
 cd esp-idf-v5.5.5
-./install.fish esp32,esp32s3,esp32c3,esp32c5,esp32c6
+./install.sh esp32,esp32s3,esp32c3,esp32c5,esp32c6
 ```
 
 Activate only in an ESP32 project terminal:
 
-```fish
-source ~/esp/esp-idf-v5.5.5/export.fish
+```bash
+source ~/esp/esp-idf-v5.5.5/export.sh
 idf.py --version
 ```
 
-Use `export.sh` in Bash. No global PATH or shell startup changes are needed.
+No global PATH or shell startup changes are needed.
 `idf.py` not being on PATH in a fresh terminal is normal. The SDK owns its
 Python environment, esptool, OpenOCD and cross-compilers; these are distinct
 from the standalone Mise esptool and PlatformIO packages. Do not mix them.

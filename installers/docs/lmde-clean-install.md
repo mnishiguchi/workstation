@@ -84,7 +84,7 @@ profile instead (the default, `full`, retains the established toolchain):
 
 The lightweight profile installs the core APT manifest, shared dotfiles,
 font and diff extras, Mise-managed Neovim/Yazi/Just, Pika Backup as a system
-Flatpak, Brave, 1Password, Cinnamon/Fcitx settings and Fish. Slack and Discord
+Flatpak, Brave, 1Password, Cinnamon/Fcitx settings and Bash. Slack and Discord
 are optional desktop clients. The profile also skips VS Code, Überzug++,
 Docker and the full runtime/build/embedded tools by default. Switching
 profiles preserves installed applications and their data. The profile also
